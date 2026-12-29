@@ -61,7 +61,7 @@ let overview, detail, active;
 function rimStatus(){
  if(!cat)return;
  const z=map.getZoom(),on=$('craters').checked;
- $('mode').textContent=!on?'Basemap only':z<9?'Zoom to level 9 to see rims':z<11?'Rim overview':'Rim imagery · 4.93 m/px';
+ $('mode').textContent=!on?($('seams')?.checked?'Seam boundaries':'Basemap only'):z<9?'Zoom to level 9 to see rims':z<11?'Rim overview':'Rim imagery · 4.93 m/px';
  $('retryData').hidden=true;
  if(!on||z<9){state(on?'Ready':'Rims off',true);return}
  if(active?.isLoading()){state('Loading rims…');return}

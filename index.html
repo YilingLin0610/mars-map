@@ -33,6 +33,8 @@
 </div>
 <div class="block base">
 <div class="row"><span class="patch"></span><strong>CTX imagery</strong><span class="right"></span><button id="retry" class="plain" title="Reload CTX imagery" hidden>Retry</button><select id="source" aria-label="Basemap source"><option value="web">Esri</option><option value="off">Off</option></select></div>
+<label class="row grid" title="Original CTX mosaic image footprints"><svg viewBox="0 0 20 20" width="16" height="16" style="color:#b8ff69;flex:none" aria-hidden="true"><path d="M2 6 13 2 18 14 7 18Z M5 12 15 7" stroke="currentColor" fill="none" stroke-width="1.7"/></svg>Seam boundaries<span class="right"></span><input type="checkbox" role="switch" id="seams"></label>
+<div id="seamInfo" role="status" style="font-size:12px;margin:6px 0 0 24px" hidden></div>
 <label class="row grid"><span class="squares"></span>Tile grid<span class="right"></span><input type="checkbox" role="switch" id="grid"></label>
 </div>
 <button id="all" class="row"><svg viewBox="0 0 24 24"><path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15"/></svg><span>Valles Marineris</span><span class="right"></span><span>Full extent ↗</span></button>
@@ -60,8 +62,9 @@
 <p>At levels 11 and 12 the rim images have a projected resolution of 4.93 m per pixel. Levels 9 and 10 use an overview. Individual crater attributes are unavailable in this raster view.</p>
 <p>Search for a CTX tile ID or enter longitude and latitude, such as 287.1041, -14.8629. The footer shows the map center. The scale bar gives the east–west distance at that latitude.</p>
 <h3>Coverage</h3><p id="summary"></p><p>Orange outlines show crater rims retained at a revised circularity threshold of 0.82. Cyan lines show your reference layer.</p>
-<p>Esri serves the Murray Lab Global CTX Mosaic of Mars. Set CTX imagery to Off to view the rims on their own.</p></dialog>
-<script src="leaflet.js"></script><script src="atlas.js"></script><script src="imports.js"></script>
+<p>Turn on Seam boundaries to see the edges of the original CTX image footprints in lime green. The outlines come from the Murray Lab SeamMap for 108 mosaic tiles. Tile grid shows the separate 4° map grid.</p>
+<p>Esri serves the Murray Lab Global CTX Mosaic of Mars. Set CTX imagery to Off to view the outlines on their own.</p></dialog>
+<script src="leaflet.js"></script><script src="atlas.js?v=seam1"></script><script src="seams.js"></script><script src="imports.js"></script>
 </body></html>
 
 
