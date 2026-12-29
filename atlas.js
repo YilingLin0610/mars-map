@@ -126,7 +126,7 @@ function choices(){
  }
  if(pair){
   let x=+pair[1],y=+pair[2];
-  if(x>=-180&&x<=360&&Math.abs(y)<=90)add(fmt(x,y),'Go to',()=>map.setView([y,x>180?x-360:x],11));
+  if(x>=-180&&x<=360&&Math.abs(y)<=90)add(fmt(x,y),'Go to',()=>map.setView([y,x>180?x-360:x],11,{animate:false,reset:true}));
  }else{
   for(const t of cat.tiles.filter(t=>t.code.includes(term))){
    add(t.code,'View tile',()=>{const [x,y,e,n]=bcode(t.code);map.fitBounds([[y,x],[n,e]],{paddingTopLeft:innerWidth>760?[315,25]:[8,115],paddingBottomRight:[55,32],maxZoom:8,animate:false})});
