@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Explore crater rims across Valles Marineris on Mars. Search by CTX tile or coordinates and measure surface distances.">
+<meta name="referrer" content="no-referrer">
+<meta name="mars-boundary" content=""><meta name="theme-color" content="#191c1f">
+<title>Valles Marineris Craters · Mars Atlas</title>
+<link rel="icon" href="icon.svg"><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="atlas.css">
+</head>
+<body>
+<header><div class="logo"><img src="icon.svg" width="38" height="38" alt=""><strong>MARS <b>ATLAS</b></strong></div>
+<h1>Valles Marineris Craters</h1><span class="right"></span><span class="local"><i></i> CraterSAM · Raster view</span>
+<button id="overlay" class="action"><svg viewBox="0 0 24 24"><path d="M4 16v4h16v-4M12 15V3m-5 5 5-5 5 5"/></svg>Add overlay</button>
+<button id="help" class="icon" title="Map guide" aria-label="Map guide"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.8c-1 .5-1 1.2-1 2.2m0 3v.1"/></svg></button>
+</header>
+<noscript>Enable JavaScript to view this map.</noscript>
+<main>
+<div id="map" aria-label="Interactive CTX map of Mars"></div>
+<aside>
+<form id="locate" autocomplete="off">
+<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg>
+<input id="search" placeholder="Tile ID or lon, lat" aria-label="Search by CTX tile ID or longitude and latitude"><button id="go" title="Go to location" aria-label="Go to location"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+<div id="results" hidden></div>
+</form>
+<section class="panel">
+<button class="row heading" id="fold" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>Map layers<span class="right"></span><svg class="flip" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+<div id="settings">
+<div class="block">
+<label class="row"><span class="circle"></span><strong>Crater rims</strong><span class="tag" title="Revised circularity threshold">0.82</span><span class="right"></span><input type="checkbox" role="switch" id="craters" checked></label>
+<div class="numbers"><div><small>Total craters</small><strong id="total">—</strong></div><div><small>CTX tiles</small><strong id="frameTotal">—</strong></div></div>
+<div class="row slider"><label for="alpha">Transparency</label><input type="range" min="0" max="100" step="5" id="alpha" value="10"><output id="percent">10%</output></div>
+</div>
+<div class="block base">
+<div class="row"><span class="patch"></span><strong>CTX imagery</strong><span class="right"></span><button id="retry" class="plain" title="Reload CTX imagery" hidden>Retry</button><select id="source" aria-label="Basemap source"><option value="web">Esri</option><option value="off">Off</option></select></div>
+<label class="row grid"><span class="squares"></span>Tile grid<span class="right"></span><input type="checkbox" role="switch" id="grid"></label>
+</div>
+<button id="all" class="row"><svg viewBox="0 0 24 24"><path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15"/></svg><span>Valles Marineris</span><span class="right"></span><span>Full extent ↗</span></button>
+</div>
+</section>
+</aside>
+<div class="tools">
+<div class="north">N<svg viewBox="0 0 22 30"><path fill="white" d="M11 1 21 28 11 21 1 28z"/><path fill="#ff9356" d="M11 1V21L1 28z"/></svg></div>
+<div><button id="plus" title="Zoom in" aria-label="Zoom in">+</button><button id="minus" title="Zoom out" aria-label="Zoom out">−</button></div>
+<div><button id="home" title="Home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 10l9-7 9 7M5 9v11h5v-6h4v6h5V9"/></svg></button><button id="full" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button></div>
+</div>
+<div id="notice" role="status" hidden></div>
+<div id="scale"></div>
+<div id="credit"><a href="https://murray-lab.caltech.edu/CTX/index.html" target="_blank" rel="noopener">NASA / JPL / MSSS / Caltech Murray Lab</a> / <a href="https://www.arcgis.com/home/item.html?id=30c4acfe36284b1784bf07d5d73f9e4d" target="_blank" rel="noopener">Esri</a> · <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a></div>
+</main>
+<footer><span id="busy"><i></i><span id="status">Loading map…</span></span><button id="retryData" class="plain" hidden>Retry</button><span id="mode"></span><span class="right"></span><span id="tile"></span><span id="center"></span><span id="zoom"></span></footer>
+<dialog id="attach"><form method="dialog"><button aria-label="Close">×</button></form><h2>Add a reference layer</h2>
+<p>Choose a small SHP or GeoJSON file with lines or polygons. Use Mars coordinates in degrees, positive east and north. Local files stay in your browser.</p>
+<div class="row"><input type="file" accept=".shp,.geojson,.json" id="file" hidden><button class="primary" id="load">Choose file</button><button id="online">From URL</button><button id="demo">Example</button></div>
+<form id="remote" hidden><input id="link" type="url" required placeholder="https://…/boundary.shp"><button>Load</button></form>
+<div id="controls" hidden><p id="details"></p><div class="row"><label><input id="show" type="checkbox"> Show</label><button id="fit">Zoom to</button><button id="remove">Remove</button></div></div>
+<p id="feedback"></p></dialog>
+<dialog id="guide"><form method="dialog"><button aria-label="Close">×</button></form><h2>Explore Valles Marineris</h2>
+<p>Drag to pan and scroll to zoom. Orange crater rims appear at zoom level 9. Toggle Crater rims to compare them with the underlying CTX imagery.</p>
+<p>At levels 11 and 12 the rim images have a projected resolution of 4.93 m per pixel. Levels 9 and 10 use an overview. Individual crater attributes are unavailable in this raster view.</p>
+<p>Search for a CTX tile ID or enter longitude and latitude, such as 287.1041, -14.8629. The footer shows the map center. The scale bar gives the east–west distance at that latitude.</p>
+<h3>Coverage</h3><p id="summary"></p><p>Orange outlines show crater rims retained at a revised circularity threshold of 0.82. Cyan lines show your reference layer.</p>
+<p>Esri serves the Murray Lab Global CTX Mosaic of Mars. Set CTX imagery to Off to view the rims on their own.</p></dialog>
+<script src="leaflet.js"></script><script src="atlas.js"></script><script src="imports.js"></script>
+</body></html>
+
+
