@@ -1,8 +1,7 @@
-let vector;
 function coord(pair){
  const [x,y]=pair;
  if(!Number.isFinite(x)||!Number.isFinite(y)||x < -180.00001||x>360.00001||Math.abs(y)>90.00001)
-   throw Error('Coordinates are out of range. Use Mars longitude and latitude in degrees.');
+   throw Error('Coordinates are out of range. Use longitude and latitude in degrees.');
  return [y,x>180?x-360:x];
 }
 function shp(buf){
@@ -43,19 +42,25 @@ function geoJSON(g,out=[]){
  default:throw Error('Only lines and polygons are supported.');
  }return out;
 }
-function fit(){if(vector)map.fitBounds(vector.getBounds(),{paddingTopLeft:innerWidth>660?[325,35]:[15,Math.min(innerHeight*.52,300)],paddingBottomRight:[60,50],maxZoom:12,animate:false})}
+function fit(){
+ if(!vector)return;const [w,s,e,n]=vector.b;
+ const scale=Math.min((wide*(smallScreen()?.85:.6))/Math.max(e-w,.0001),high*.65/Math.max(n-s,.0001));
+ move((w+e)/2,(s+n)/2,Math.max(0,Math.floor(Math.log2(scale*360/1024))))
+}
 let request;
 function stop(){request?.abort();request=null;$('feedback').textContent=''}
 function panel(open){$('remote').hidden=!open;$('online').setAttribute('aria-expanded',String(open));if(open)$('link').focus()}
-function clear(){stop();if(vector)map.removeLayer(vector);vector=null;$('controls').hidden=true;$('details').textContent=''}
+function clear(){stop();vector=null;$('controls').hidden=true;$('details').textContent='';redraw()}
 function render(lines,name){
- if(!lines.length)throw Error('No boundaries found.');
- const v=L.polyline(lines,{weight:2.6,color:'#55ffe1',opacity:1,interactive:false});
- if(!v.getBounds().isValid())throw Error('No valid coordinates found.');
- if(v.getBounds().getEast()-v.getBounds().getWest()>180)throw Error('Choose a local layer that does not cross the 180° meridian.');
- clear();panel(false);vector=v.addTo(map);$('show').checked=true;$('controls').hidden=false;
- $('details').textContent=name+' · '+lines.length+(lines.length===1?' boundary':' boundaries');fit();document.getElementById('attach').close();if(name.includes('Example outline'))notice('The cyan outline is an example for display only.');
+ const b=[Infinity,Infinity,-Infinity,-Infinity];
+ for(const line of lines)for(const [y,x] of line){b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],y);b[2]=Math.max(b[2],x);b[3]=Math.max(b[3],y)}
+ if(!Number.isFinite(b[0]))throw Error('No boundaries found.');
+ if(b[2]-b[0]>180)throw Error('Choose a layer that does not cross the 180° meridian.');
+ clear();panel(false);vector={lines:lines.map(l=>l.map(p=>[p[1],p[0]])),b};
+ $('show').checked=true;$('controls').hidden=false;
+ $('details').textContent=name+' · '+lines.length+' outlines';fit();$('attach').close()
 }
+
 function report(e){$('feedback').textContent=e.message||'Unable to read this file.'}
 function read(name,buf){
  if(/^\s*</.test(new TextDecoder().decode(buf.slice(0,100))))throw Error('The URL points to a web page. Enter a direct file link.');
@@ -64,8 +69,8 @@ function read(name,buf){
 }
 $('load').onclick=()=>$('file').click();
 $('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;stop();try{read(f.name,await f.arrayBuffer())}catch(err){report(err)}e.target.value=''};
-$('demo').onclick=()=>render([[[284.249,-10.375],[284.29,-10.348],[284.327,-10.38],[284.35,-10.421],[284.3,-10.449],[284.27,-10.428],[284.249,-10.375]].map(coord)],'Example outline');
-$('show').onchange=()=>{if(vector)$('show').checked?vector.addTo(map):vector.remove()};
+$('demo').onclick=()=>!mars?render([[[109,34],[111,34],[111,36],[109,36],[109,34]].map(coord)],'Example outline'):render([[[284.249,-10.375],[284.29,-10.348],[284.327,-10.38],[284.35,-10.421],[284.3,-10.449],[284.27,-10.428],[284.249,-10.375]].map(coord)],'Example outline');
+$('show').onchange=()=>redraw();
 $('fit').onclick=fit;$('remove').onclick=clear;
 async function fromURL(input,auto=false){
  stop();const task=request=new AbortController();

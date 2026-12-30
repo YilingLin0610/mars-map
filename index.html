@@ -2,69 +2,69 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Explore crater rims across Valles Marineris on Mars. Search by CTX tile or coordinates and measure surface distances.">
-<meta name="referrer" content="no-referrer">
-<meta name="mars-boundary" content=""><meta name="theme-color" content="#191c1f">
-<title>Valles Marineris Craters · Mars Atlas</title>
-<link rel="icon" href="icon.svg"><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="atlas.css">
+<meta name="description" content="Explore Earth and Mars in 3D. Inspect CTX imagery and CraterSAM rim maps in Valles Marineris.">
+<meta name="theme-color" content="#090f19"><meta name="referrer" content="no-referrer">
+<title>Let's explore!</title>
+<link rel="icon" href="icon.svg"><link rel="stylesheet" href="atlas.css?v=4">
 </head>
-<body>
-<header><div class="logo"><img src="icon.svg" width="38" height="38" alt=""><strong>MARS <b>ATLAS</b></strong></div>
-<h1>Valles Marineris Craters</h1><span class="right"></span><span class="local"><i></i> CraterSAM · Raster view</span>
-<button id="overlay" class="action"><svg viewBox="0 0 24 24"><path d="M4 16v4h16v-4M12 15V3m-5 5 5-5 5 5"/></svg>Add overlay</button>
-<button id="help" class="icon" title="Map guide" aria-label="Map guide"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.8c-1 .5-1 1.2-1 2.2m0 3v.1"/></svg></button>
+<body data-planet="earth">
+<header>
+<h1><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="13"/><ellipse cx="20" cy="20" rx="21" ry="5.5" transform="rotate(-32 20 20)"/><circle cx="30" cy="6" r="2" fill="currentColor"/></svg>Let's explore!</h1>
+<nav aria-label="Planet"><button id="earth" aria-pressed="true"><i></i>Earth</button><button id="mars" aria-pressed="false"><i></i>Mars</button></nav>
+<div class="actions">
+<button id="overlay" title="Add overlay" aria-label="Add overlay"><svg viewBox="0 0 24 24"><path d="M4 16v4h16v-4M12 15V3m-5 5 5-5 5 5"/></svg><span>Add overlay</span></button>
+<button id="help" title="Map guide" aria-label="Map guide"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.8c-1 .5-1 1.2-1 2.2m0 3v.1"/></svg></button></div>
 </header>
-<noscript>Enable JavaScript to view this map.</noscript>
 <main>
-<div id="map" aria-label="Interactive CTX map of Mars"></div>
+<canvas id="stars" aria-hidden="true"></canvas>
+<canvas id="map" tabindex="0" aria-label="Interactive map. Use arrow keys to pan and plus or minus to zoom."></canvas>
 <aside>
-<form id="locate" autocomplete="off">
-<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg>
-<input id="search" placeholder="Tile ID or lon, lat" aria-label="Search by CTX tile ID or longitude and latitude"><button id="go" title="Go to location" aria-label="Go to location"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
-<div id="results" hidden></div>
-</form>
+<form id="locate" autocomplete="off"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg>
+<input id="search" aria-label="Search by longitude and latitude, or CTX tile on Mars" placeholder="Longitude, latitude"><button title="Go to location" aria-label="Go to location"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+<div id="results" hidden></div></form>
 <section class="panel">
-<button class="row heading" id="fold" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>Map layers<span class="right"></span><svg class="flip" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+<button class="row heading" id="fold" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>Map layers<span></span><svg class="flip" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
 <div id="settings">
-<div class="block">
-<label class="row"><span class="circle"></span><strong>Crater rims</strong><span class="tag" title="Revised circularity threshold">0.82</span><span class="right"></span><input type="checkbox" role="switch" id="craters" checked></label>
-<div class="numbers"><div><small>Total craters</small><strong id="total">—</strong></div><div><small>CTX tiles</small><strong id="frameTotal">—</strong></div></div>
-<div class="row slider"><label for="alpha">Transparency</label><input type="range" min="0" max="100" step="5" id="alpha" value="10"><output id="percent">10%</output></div>
-</div>
-<div class="block base">
-<div class="row"><span class="patch"></span><strong>CTX imagery</strong><span class="right"></span><button id="retry" class="plain" title="Reload CTX imagery" hidden>Retry</button><select id="source" aria-label="Basemap source"><option value="web">Esri</option><option value="off">Off</option></select></div>
-<label class="row grid" title="Original CTX mosaic image footprints"><svg viewBox="0 0 20 20" width="16" height="16" style="color:#b8ff69;flex:none" aria-hidden="true"><path d="M2 6 13 2 18 14 7 18Z M5 12 15 7" stroke="currentColor" fill="none" stroke-width="1.7"/></svg>Seam boundaries<span class="right"></span><input type="checkbox" role="switch" id="seams"></label>
-<div id="seamInfo" role="status" style="font-size:12px;margin:6px 0 0 24px" hidden></div>
-<label class="row grid"><span class="squares"></span>Tile grid<span class="right"></span><input type="checkbox" role="switch" id="grid"></label>
-</div>
-<button id="all" class="row"><svg viewBox="0 0 24 24"><path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15"/></svg><span>Valles Marineris</span><span class="right"></span><span>Full extent ↗</span></button>
-</div>
-</section>
-</aside>
+<div class="earth-only">
+<label class="row"><i class="patch"></i>Satellite imagery<input type="checkbox" role="switch" id="earthbase" checked></label>
+<label class="row"><i class="cloud"></i>Cloud cover<input type="checkbox" role="switch" id="clouds" checked></label>
+<label class="row"><i class="grid"></i>Graticule<input type="checkbox" role="switch" id="graticule"></label>
+<button class="call" id="visit">Explore Mars <span>↗</span></button></div>
+<div class="mars-only">
+<label class="row"><i class="ring"></i>Large craters<input type="checkbox" role="switch" id="large" checked></label><small>20,977 rims · 1 km catalogue</small>
+<label class="row"><i class="ring tiny"></i>Small craters<input type="checkbox" role="switch" id="craters" checked></label><small><span id="total">2,877,594</span> rims · CraterSAM</small>
+<div class="info"><b id="threshold"></b><div id="hint"></div><button id="detail">Zoom to see all craters ↗</button></div>
+<label class="row alpha">Transparency<input type="range" min="0" max="100" step="5" id="alpha" value="5"><output id="percent">5%</output></label>
+<div class="rule"></div>
+<label class="row"><i class="patch mars"></i>CTX imagery<input type="checkbox" role="switch" id="source" checked></label>
+<label class="row"><i class="seams"></i>Seam boundaries<input type="checkbox" role="switch" id="seams"></label>
+<label class="row"><i class="grid"></i>Tile grid<input type="checkbox" role="switch" id="grid"></label>
+<button class="call" id="all">Valles Marineris <span>Full extent ↗</span></button>
+</div></div></section></aside>
 <div class="tools">
-<div class="north">N<svg viewBox="0 0 22 30"><path fill="white" d="M11 1 21 28 11 21 1 28z"/><path fill="#ff9356" d="M11 1V21L1 28z"/></svg></div>
+<div id="modes"><button id="globe" aria-pressed="true">3D</button><button id="plane" aria-pressed="false">2D</button></div>
+<div><button id="home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24"><path d="m3 10 9-8 9 8M5 9v11h5v-6h4v6h5V9"/></svg></button></div>
 <div><button id="plus" title="Zoom in" aria-label="Zoom in">+</button><button id="minus" title="Zoom out" aria-label="Zoom out">−</button></div>
-<div><button id="home" title="Home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 10l9-7 9 7M5 9v11h5v-6h4v6h5V9"/></svg></button><button id="full" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button></div>
+<div><button id="ruler" title="Measure distance (R)" aria-label="Measure distance" aria-pressed="false"><svg viewBox="0 0 24 24"><g transform="rotate(-45 12 12)"><rect x="1" y="7" width="22" height="10" rx="1.5"/><path d="M5 7v3m3.5-3v5M12 7v3m3.5-3v5M19 7v3"/></g></svg></button>
+<button id="full" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button></div>
 </div>
+<section id="rulerPanel" hidden><div class="row">Distance <b id="length">0 m</b><button id="exitRuler" aria-label="Exit ruler">×</button></div>
+<div class="row"><span id="measureHelp">Pick a start point</span><button id="stepBack">Undo</button><button id="wipe">Clear</button><button id="finish">Finish</button></div></section>
 <div id="notice" role="status" hidden></div>
-<div id="scale"></div>
-<div id="credit"><a href="https://murray-lab.caltech.edu/CTX/index.html" target="_blank" rel="noopener">NASA / JPL / MSSS / Caltech Murray Lab</a> / <a href="https://www.arcgis.com/home/item.html?id=30c4acfe36284b1784bf07d5d73f9e4d" target="_blank" rel="noopener">Esri</a> · <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a></div>
+<div id="scale"></div><div id="credit"><a class="earth-only" href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9" target="_blank" rel="noopener">Esri · World Imagery</a><a class="mars-only" href="https://murray-lab.caltech.edu/CTX/index.html" target="_blank" rel="noopener">NASA / JPL / MSSS · Murray Lab · Esri</a><button id="credits">Sources</button></div>
 </main>
-<footer><span id="busy"><i></i><span id="status">Loading map…</span></span><button id="retryData" class="plain" hidden>Retry</button><span id="mode"></span><span class="right"></span><span id="tile"></span><span id="center"></span><span id="zoom"></span></footer>
+<footer><span id="busy"><i></i><span id="status">Loading…</span></span><button id="retryData" hidden>Retry</button><span id="mode">Earth</span><span id="tile"></span><span id="center"></span><span id="zoom"></span></footer>
 <dialog id="attach"><form method="dialog"><button aria-label="Close">×</button></form><h2>Add a reference layer</h2>
-<p>Choose a small SHP or GeoJSON file with lines or polygons. Use Mars coordinates in degrees, positive east and north. Local files stay in your browser.</p>
-<div class="row"><input type="file" accept=".shp,.geojson,.json" id="file" hidden><button class="primary" id="load">Choose file</button><button id="online">From URL</button><button id="demo">Example</button></div>
+<p>Use a polygon or polyline SHP or GeoJSON in longitude and latitude (degrees) for the active planet. Local files stay in your browser.</p>
+<div class="row"><input type="file" accept=".shp,.geojson,.json" id="file" hidden><button id="load">Choose file</button><button id="online">From URL</button><button id="demo">Example</button></div>
 <form id="remote" hidden><input id="link" type="url" required placeholder="https://…/boundary.shp"><button>Load</button></form>
 <div id="controls" hidden><p id="details"></p><div class="row"><label><input id="show" type="checkbox"> Show</label><button id="fit">Zoom to</button><button id="remove">Remove</button></div></div>
 <p id="feedback"></p></dialog>
-<dialog id="guide"><form method="dialog"><button aria-label="Close">×</button></form><h2>Explore Valles Marineris</h2>
-<p>Drag to pan and scroll to zoom. Orange crater rims appear at zoom level 9. Toggle Crater rims to compare them with the underlying CTX imagery.</p>
-<p>At levels 11 and 12 the rim images have a projected resolution of 4.93 m per pixel. Levels 9 and 10 use an overview. Individual crater attributes are unavailable in this raster view.</p>
-<p>Search for a CTX tile ID or enter longitude and latitude, such as 287.1041, -14.8629. The footer shows the map center. The scale bar gives the east–west distance at that latitude.</p>
-<h3>Coverage</h3><p id="summary"></p><p>Orange outlines show crater rims retained at a revised circularity threshold of 0.82. Cyan lines show your reference layer.</p>
-<p>Turn on Seam boundaries to see the edges of the original CTX image footprints in lime green. The outlines come from the Murray Lab SeamMap for 108 mosaic tiles. Tile grid shows the separate 4° map grid.</p>
-<p>Esri serves the Murray Lab Global CTX Mosaic of Mars. Set CTX imagery to Off to view the outlines on their own.</p></dialog>
-<script src="leaflet.js"></script><script src="atlas.js?v=seam1"></script><script src="seams.js"></script><script src="imports.js"></script>
-</body></html>
-
-
+<dialog id="guide"><form method="dialog"><button aria-label="Close">×</button></form><h2>Let's explore!</h2>
+<p>Pick a planet. Drag to turn the globe, then scroll, pinch or use + and −. Switch between a globe and a flat map at the same location. Search longitude, latitude in degrees or a CTX tile ID on Mars.</p>
+<p>Measure with R. Add points, then press Enter to finish. Backspace undoes a point. Great-circle distances use a radius of 6,371.009 km for Earth and 3,396.190 km for Mars, without terrain relief.</p>
+<h3>Valles Marineris</h3><p>Choose Mars, then Full extent or Zoom to see all craters. Orange marks the rims. Large craters appear first. L0–4 shows ≥10 km, L5–6 ≥5 km and L7 the full 1 km catalogue. L8 adds smaller rims ≥500 m. L9–12 shows both full layers, with 4.93 m projected pixels at L11–12.</p>
+<p id="summary"></p><p>Green outlines trace original SeamMap image footprints. The blue 4° grid marks CTX tiles, with unavailable small-crater tiles in pink. Cyan outlines are your own overlays. Catalogue counts are independent, with possible overlap near 1 km.</p>
+<h3>Imagery and data</h3><p>Earth overview and illustrative clouds from <a href="https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets" target="_blank" rel="noopener">three.js planet textures</a>. Clouds are static and fade on zoom. Earth detail © Esri, Maxar, Earthstar Geographics and the GIS User Community. Mars overview fallback from <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), for orientation only. Global CTX Mosaic of Mars © NASA, JPL, MSSS, Caltech Murray Lab, via <a href="https://www.arcgis.com/home/item.html?id=30c4acfe36284b1784bf07d5d73f9e4d" target="_blank" rel="noopener">Esri</a>.</p>
+<p>Crater outlines by the project team. Public layers are raster previews. The map does not include individual crater records or source Shapefiles.</p></dialog>
+<script src="atlas.js?v=4"></script><script src="imports.js?v=4"></script></body></html>
