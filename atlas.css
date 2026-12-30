@@ -55,3 +55,21 @@ dialog{color:#f1f5fd;padding:24px;width:540px;max-width:94%;max-height:88vh;over
 #mode,#tile{display:none}footer{padding:0 10px;gap:10px;font-size:11px}#center{margin-left:auto}#credit{font-size:10px;right:8px}#credit a{max-width:43vw;text-align:right}#scale{left:10px;max-width:30vw}#notice{width:max-content;bottom:90px}#rulerPanel{padding:7px}#rulerPanel .row{font-size:12px}}
 @media(max-width:410px){h1 svg{display:none}nav button{padding:6px 8px}#locate>svg{display:none}}
 @media(max-width:355px){h1{font-size:13px}nav i{display:none}#modes{display:block}.tools button{width:30px;height:30px}aside{width:calc(100vw - 73px)}}
+/* Keep the catalog warning outside the interactive map and its controls. */
+.catalog-banner{
+  flex:none;display:flex;align-items:center;justify-content:center;gap:16px;
+  padding:4px 20px;background:#291f16;border-bottom:1px solid #e6a65254;
+  color:#f6e6d3;font-size:13px;line-height:1.4
+}
+#catalogLabel{display:flex;align-items:center;gap:8px;white-space:nowrap;letter-spacing:.06em;font-size:12px;color:#ffbf70}
+#catalogLabel svg{width:18px;height:18px}
+#showCatalogNote{color:#ffd294;text-decoration:underline;text-underline-offset:3px;font-weight:600;white-space:nowrap;padding:6px 8px}
+#catalogNote h2{font-size:18px;letter-spacing:.04em;color:#ffbf70}
+#catalogNote strong{color:var(--ink)}
+#catalogNote p:last-child{margin-bottom:0}
+@media(max-width:760px){
+  .catalog-banner{display:grid;grid-template-columns:1fr auto;gap:0 4px;font-size:12px;padding:2px 12px 8px}
+  .catalog-banner span{grid-row:2;grid-column:1/-1}
+  #catalogLabel{gap:6px;font-size:11px}
+  #showCatalogNote{padding:7px 4px}
+}

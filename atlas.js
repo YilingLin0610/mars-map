@@ -406,6 +406,7 @@ $('detail').onclick=goDetail;
 for(const id of ['large','craters','source','seams','grid','earthbase','clouds','graticule','alpha']){
  $(id).oninput=()=>{bad.clear();update()}
 }
+$('showCatalogNote').onclick=()=>$('catalogNote').showModal();
 $('overlay').onclick=()=>$('attach').showModal();$('credits').onclick=$('help').onclick=()=>$('guide').showModal();
 $('retryData').onclick=()=>{if(!cat)location.reload();else{bad.clear();update()}};
 if(!document.fullscreenEnabled)$('full').hidden=true;
@@ -489,5 +490,9 @@ Promise.all(['coverage.json','coverage5.json','seams.json','crater-views/index.j
  $('summary').textContent='The small-crater layer covers '+a.tiles.length+' CTX tiles. '+(a.missing.length?'No small-crater data for '+a.missing.join(', ')+'.':'')+' Seam boundaries cover '+Object.keys(c).length+' tiles.';
  update()
 }).catch(err=>{bad.add('index');notice('Map layers could not be loaded. Select Retry.');showMessage()});
-window.addEventListener('resize',resize);resize();
+// The Mars notice changes the available map height even without a window resize.
+new ResizeObserver(()=>{
+ if(cv.width!==cv.clientWidth || cv.height!==cv.clientHeight)resize();
+}).observe(cv);
+resize();
 if(location.hash==='#mars')selectPlanet(true);
