@@ -129,6 +129,8 @@ function selectPlanet(toMars){
  $('search').value='';$('results').hidden=true;$('search').placeholder=mars?'Tile ID or lon, lat':'Longitude, latitude';
  bad.clear();toggleMeasure(false);if(typeof clear==='function')clear();
  move(...(viewpoint[planet()]||origin[planet()]));stars();
+ // Only the first visit to Mars on this page opens the notice automatically.
+ if(mars && $('catalogBanner').hidden)$('catalogNote').showModal();
 }
 function switchMode(val){
  sphere=val;$('globe').setAttribute('aria-pressed',String(val));$('plane').setAttribute('aria-pressed',String(!val));
@@ -406,6 +408,7 @@ $('detail').onclick=goDetail;
 for(const id of ['large','craters','source','seams','grid','earthbase','clouds','graticule','alpha']){
  $(id).oninput=()=>{bad.clear();update()}
 }
+$('catalogNote').onclose=()=>{$('catalogBanner').hidden=false};
 $('showCatalogNote').onclick=()=>$('catalogNote').showModal();
 $('overlay').onclick=()=>$('attach').showModal();$('credits').onclick=$('help').onclick=()=>$('guide').showModal();
 $('retryData').onclick=()=>{if(!cat)location.reload();else{bad.clear();update()}};
