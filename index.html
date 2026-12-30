@@ -45,7 +45,7 @@
 <button class="call" id="visit">Explore Mars <span>↗</span></button></div>
 <div class="mars-only">
 <label class="row"><i class="ring"></i>Large craters<input type="checkbox" role="switch" id="large" checked></label><small>20,977 rims · 1 km catalogue</small>
-<label class="row"><i class="ring tiny"></i>Small craters<input type="checkbox" role="switch" id="craters" checked></label><small><span id="total">2,877,594</span> rims · CraterSAM</small>
+<label class="row"><i class="ring tiny"></i>Small craters<input type="checkbox" role="switch" id="craters" checked></label><small><span id="total">2,872,092</span> rims · CraterSAM</small>
 <div class="info"><b id="threshold"></b><div id="hint"></div><button id="detail">Zoom to see all craters ↗</button></div>
 <label class="row alpha">Transparency<input type="range" min="0" max="100" step="5" id="alpha" value="5"><output id="percent">5%</output></label>
 <div class="rule"></div>
@@ -76,8 +76,8 @@
 <dialog id="guide"><form method="dialog"><button aria-label="Close">×</button></form><h2>Let's explore!</h2>
 <p>Pick a planet. Drag to turn the globe, then scroll, pinch or use + and −. Switch between a globe and a flat map at the same location. Search longitude, latitude in degrees or a CTX tile ID on Mars.</p>
 <p>Measure with R. Add points, then press Enter to finish. Backspace undoes a point. Great-circle distances use a radius of 6,371.009 km for Earth and 3,396.190 km for Mars, without terrain relief.</p>
-<h3>Valles Marineris</h3><p>Choose Mars, then Full extent or Zoom to see all craters. Orange marks the rims. Large craters appear first. L0–4 shows ≥10 km, L5–6 ≥5 km and L7 the full 1 km catalogue. L8 adds smaller rims ≥500 m. L9–12 shows both full layers, with 4.93 m projected pixels at L11–12.</p>
-<p id="summary"></p><p>Green outlines trace original SeamMap image footprints. The blue 4° grid marks CTX tiles, with unavailable small-crater tiles in pink. Cyan outlines are your own overlays. Catalogue counts are independent, with possible overlap near 1 km.</p>
+<h3>Valles Marineris</h3><p>Choose Mars, then Full extent or Zoom to see all craters. Orange marks the rims. Large craters appear first. L0–4 shows ≥10 km, L5–6 ≥5 km and L7 the full 1 km catalogue. L8 adds smaller rims ≥500 m. L9 and L10 show both full crater layers. Mars zoom stops at L10.</p>
+<p id="summary"></p><p>Green outlines trace original SeamMap image footprints. The blue 4° grid marks CTX tiles, with unavailable small-crater tiles in pink. Cyan outlines are your own overlays. When a small and a large crater have an intersection over union (IoU) of at least 0.5, only the large crater outline is shown. Distinct smaller craters are retained.</p>
 <h3>Imagery and data</h3><p>Earth overview and illustrative clouds from <a href="https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets" target="_blank" rel="noopener">three.js planet textures</a>. Clouds are static and fade on zoom. Earth detail © Esri, Maxar, Earthstar Geographics and the GIS User Community. Mars overview fallback from <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), for orientation only. Global CTX Mosaic of Mars © NASA, JPL, MSSS, Caltech Murray Lab, via <a href="https://www.arcgis.com/home/item.html?id=30c4acfe36284b1784bf07d5d73f9e4d" target="_blank" rel="noopener">Esri</a>.</p>
 <p>Crater outlines by the project team. Public layers are raster previews. The map does not include individual crater records or source Shapefiles.</p></dialog>
-<script src="atlas.js?v=6"></script><script src="imports.js?v=4"></script></body></html>
+<script src="atlas.js?v=7"></script><script src="imports.js?v=4"></script></body></html>

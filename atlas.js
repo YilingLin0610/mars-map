@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id), clamp=(x,a,b)=>Math.max(a,Math.min(b,x)
 const cv=$('map'),g=cv.getContext('2d'),rad=Math.PI/180,cos=Math.cos,sin=Math.sin,asin=Math.asin;
 const smallScreen=()=>innerWidth<801||innerHeight<590;
 const memo=new Map(),waiting=new Map(),bad=new Set(),caches={},maps={},layers={};
-let mars=false,sphere=true,z=0,lon=54,lat=22,cat,hi,seams,tiles=[],wide,high,cx,cy,R,phi,lambda,u0,v0,
+let mars=false,sphere=true,z=0,lon=54,lat=22,cat,seams,tiles=[],wide,high,cx,cy,R,phi,lambda,u0,v0,
   paintDeadline,paintToken=0,serial=0,dragging=false,frame=0,timer,vector=null;
 const origin={earth:[54,22,0],mars:[-60,-8,0]},viewpoint={earth:null,mars:null};
 const pos=(x,y)=>[(x+180)/360,(90-y)/180],world=()=>1024*2**z;
@@ -113,8 +113,9 @@ function update(){
  serial++;
  geometry();metadata();redraw()
 }
+const maxZoom=()=>mars?10:16;
 function move(x,y,level=z){
- lon=wrap(x);lat=clamp(y,-89.9999,89.9999);z=clamp(Math.round(level),0,mars?12:16);
+ lon=wrap(x);lat=clamp(y,-89.9999,89.9999);z=clamp(Math.round(level),0,maxZoom());
  if(!sphere&&z===0)lat=0;
  update();
 }
@@ -140,14 +141,14 @@ function metadata(){
  const m=radius()/R*(sphere?1:Math.max(.005,v0));
  const v=[.5,1,2,5,10,20,50,100,200,500,1000,2000,5000,10000,20000,50000,1e5,2e5,5e5,1e6,2e6,5e6,1e7].filter(n=>n/m<Math.min(133,wide*.3)).pop()||1;
  $('scale').style.width=v/m+'px';$('scale').textContent=(v>=1000?v/1000+' km':v+' m');$('scale').title='Approximate scale at map center';
- $('center').textContent=fmt(lon,lat);$('zoom').textContent='L'+z;$('minus').disabled=!z;$('plus').disabled=z===(mars?12:16);
+ $('center').textContent=fmt(lon,lat);$('zoom').textContent='L'+z;$('minus').disabled=!z;$('plus').disabled=z===maxZoom();
  const t=tiles.find(({box:[x,y,e,n]})=>lon>=x&&lon<e&&lat>=y&&lat<n);
  $('tile').textContent=mars?t?.code||'':'';
  const lg=$('large').checked,sm=$('craters').checked;
  const status=lg&&z<5?'≥ 10 km':lg&&z<7?'≥ 5 km':lg&&z<8?'1 km catalogue':sm&&z===8?'≥ 500 m':sm&&z>=9?(lg?'All crater sizes':'Small craters'):lg?'1 km catalogue':sm?'Zoom to L8':'Crater layers off';
  $('mode').textContent=mars?'Mars · '+status:'Earth · '+(sphere?'Globe':'Map');
  $('threshold').textContent='L'+z+' · '+status;
- $('hint').textContent=z<9?'Small rims appear from L8. Full detail starts at L9.':!t?'Outside the survey area':z>=11?'4.93 m/px · projected resolution':'Rim overview · zoom to L11 for 4.93 m/px';
+ $('hint').textContent=z<9?'Small rims appear from L8. All crater sizes appear at L9.':!t?'Outside the survey area':z===maxZoom()?'Maximum Mars zoom · L10':'Zoom to L10 for maximum detail';
  $('detail').hidden=!!(t&&z>=9&&lg&&sm);
  $('percent').textContent=$('alpha').value+'%';
 }
@@ -253,26 +254,18 @@ function drawRims(def,folder,packed=false){
  const span=180*def.size/(512*2**def.native);
  rectGrid(span,(i,j,...extent)=>{
   if(!def.rows[j]?.includes(i))return;
-  const im=image(folder+'/'+j+'/'+i+'.png',packed?def.pixels:0);
+  const revision=folder==='rims'||folder==='crater-views/s8'?'?v=7':'';
+  const im=image(folder+'/'+j+'/'+i+'.png'+revision,packed?def.pixels:0);
   if(im&&packed&&!im.tinted){tintLayer(im,'#ff8a2a');im.tinted=1}
   blit(im,...extent)
  })
 }
 function drawSeams(){
- const level=z>=10?12:z>=7?8:z>=5?6:4;
- for(const [k,cells] of Object.entries(seams||{})){
+ const level=z>=7?8:z>=5?6:4;
+ for(const k of Object.keys(seams||{})){
   const [w,s,e,n]=bcode(k);
   if(!visible(w,s,e,n))continue;
-  const side=level===12?12:1,span=4/side;
-  for(const sub of level===12?cells:[0]){
-   const x=w+(sub%side)*span,y=n-Math.floor(sub/side)*span;
-   eachExtent(x,y-span,x+span,y,(...extent)=>{
-    const im=image('seams/'+level+'/'+k+'/'+sub+'.png',level===12?3968:0);
-    if(im&&level===12&&!im.tinted){tintLayer(im,'#b8ff69');im.tinted=1}
-    blit(im,...extent);
-    if(level===12&&im){ct.save();ct.translate(1,0);blit(im,...extent);ct.translate(-1,1);blit(im,...extent);ct.restore()}
-   })
-  }
+  eachExtent(w,s,e,n,(...extent)=>blit(image('seams/'+level+'/'+k+'/0.png'),...extent))
  }
 }
 function visible(w,s,e,n){return s<maxY&&n>minY&&[-360,0,360].some(k=>w+k<maxX&&e+k>minX)}
@@ -281,12 +274,12 @@ function layersOnMars(){
  if($('seams').checked)drawSeams();
  ct.globalAlpha=1-$('alpha').value/100;
  if($('large').checked){
-  const id=z<=1?'l1':z<=3?'l3':z<=8?'l'+z:z<=10?'l10':'l12';
+  const id=z<=1?'l1':z<=3?'l3':z<=8?'l'+z:'l10';
   drawRims(layers[id],'crater-views/'+id,z>=9)
  }
  if($('craters').checked){
   if(z===8)drawRims(layers.s8,'crater-views/s8');
-  else if(z>=9)drawRims(z>10?hi:cat,z>10?'rims5':'rims')
+  else if(z>=9)drawRims(cat,'rims')
  }
  ct.globalAlpha=1
 }
@@ -459,7 +452,7 @@ function choices(){
   b.onclick=()=>{fn();hits.hidden=true;search.value='';search.blur();if(smallScreen())fold(true)};hits.append(b)
  }
  if(pair&&+pair[1]>=-180&&+pair[1]<=360&&Math.abs(pair[2])<=90){
-  add(fmt(wrap(+pair[1]),+pair[2]),'Go to',()=>move(+pair[1],+pair[2],11))
+  add(fmt(wrap(+pair[1]),+pair[2]),'Go to',()=>move(+pair[1],+pair[2],Math.min(11,maxZoom())))
  }else if(mars){
   for(const t of tiles.filter(t=>t.code.includes(term))){
    const [x,y]=t.box;add(t.code,'View tile',()=>move(x+2,y+2,clamp(Math.floor(Math.log2(Math.min(wide*.8,high*.85)*360/4096)),3,8)))
@@ -485,9 +478,9 @@ document.addEventListener('keydown',e=>{
  if(measuring&&k==='Enter'&&!e.target.closest('button'))$('finish').click()
 });
 async function manifest(url){const res=await fetch(url);if(!res.ok)throw Error(url);return res.json()}
-Promise.all(['coverage.json','coverage5.json','seams.json','crater-views/index.json'].map(manifest)).then(([a,b,c,e])=>{
- if(a.total!==b.total||e.l12.count!==20977||e.s8.count<1)throw Error('Layer index');
- cat=a;hi=b;seams=c;Object.assign(layers,e);
+Promise.all(['coverage.json?v=7','seams.json','crater-views/index.json?v=7'].map(manifest)).then(([a,c,e])=>{
+ if(!(a.total>0&&e.l10.count>0&&e.s8.count>0&&e.s8.count<=a.total))throw Error('Layer index');
+ cat=a;seams=c;Object.assign(layers,e);
  tiles=[...new Set(a.tiles.concat(a.missing,Object.keys(seams)))].sort().map(code=>({code,box:bcode(code)}));
  $('total').textContent=cat.total.toLocaleString('en-US');
  $('summary').textContent='The small-crater layer covers '+a.tiles.length+' CTX tiles. '+(a.missing.length?'No small-crater data for '+a.missing.join(', ')+'.':'')+' Seam boundaries cover '+Object.keys(c).length+' tiles.';
