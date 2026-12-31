@@ -3,9 +3,9 @@ const $=id=>document.getElementById(id), clamp=(x,a,b)=>Math.max(a,Math.min(b,x)
 const cv=$('map'),g=cv.getContext('2d'),rad=Math.PI/180,cos=Math.cos,sin=Math.sin,asin=Math.asin;
 const smallScreen=()=>innerWidth<801||innerHeight<590;
 const memo=new Map(),waiting=new Map(),bad=new Set(),caches={},maps={},layers={};
-let mars=false,sphere=true,z=0,lon=54,lat=22,cat,seams,tiles=[],wide,high,cx,cy,R,phi,lambda,u0,v0,
+let mars=false,sphere=true,z=0,lon=105,lat=26,cat,seams,tiles=[],wide,high,cx,cy,R,phi,lambda,u0,v0,
   paintDeadline,paintToken=0,serial=0,dragging=false,frame=0,timer,vector=null;
-const origin={earth:[54,22,0],mars:[-60,-8,0]},viewpoint={earth:null,mars:null};
+const origin={earth:[105,26,0],mars:[-60,-8,0]},viewpoint={earth:null,mars:null};
 const pos=(x,y)=>[(x+180)/360,(90-y)/180],world=()=>1024*2**z;
 const angleLon=x=>mars?((x+360)%360).toFixed(4)+'°E':Math.abs(x).toFixed(4)+'°'+(x<0?'W':'E');
 const fmt=(x,y)=>angleLon(x)+'  '+Math.abs(y).toFixed(4)+'°'+(y<0?'S':'N');
@@ -246,6 +246,104 @@ function earthBase(){
   }
  }
 }
+// Only opaque color previews and a transparent no-data mask are public.
+// The footprint uses the outer pixel edges of the WGS 84 grid.
+const bohai=(()=>{
+ const box=[116.269627,36.93593159701492,119.89391232862191,40.178931];
+ const [west,south,east,north]=box,midX=(west+east)/2,midY=(south+north)/2;
+ const ramp=['#b21838','#f87954','#fffdf8','#62b9e2','#1749ac'];
+ const stops=ramp.map(hex=>hex.slice(1).match(/../g).map(v=>parseInt(v,16)));
+ const gradient='linear-gradient(90deg,'+ramp.join(',')+')';
+ document.documentElement.style.setProperty('--velocity',gradient);
+ const ranges=[30,60,100,300],presets=[...document.querySelectorAll('[data-limit]')];
+ let limit=30,customPreview=null;
+ function color(i){
+  const a=clamp(i,0,240)/60,k=Math.min(3,Math.floor(a)),f=a-k;
+  return stops[k].map((v,j)=>Math.round((1-f)*v+f*stops[k+1][j]))
+ }
+ // Build a small display-color lookup only when the user chooses a custom scale.
+ function recolor(im,base){
+  if(customPreview)return customPreview;
+  const c=offscreen(im.width,im.height),ctx=c.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(im,0,0);
+  const pixels=ctx.getImageData(0,0,c.width,c.height),d=pixels.data,lut=new Map();
+  const key=(r,g,b)=>(r<<16)|(g<<8)|b;
+  for(let i=0;i<=240;i++)lut.set(key(...color(i)),color(120+(i-120)*base/limit));
+  for(let i=0;i<d.length;i+=4){
+   if(!d[i+3])continue;
+   const v=lut.get(key(d[i],d[i+1],d[i+2]));
+   if(v){d[i]=v[0];d[i+1]=v[1];d[i+2]=v[2]}
+  }
+  ctx.putImageData(pixels,0,0);customPreview=c;return c
+ }
+ function apply(value){
+  limit=value;customPreview=null;
+  for(const el of presets)el.setAttribute('aria-pressed',String(+el.dataset.limit===limit));
+  $('customRange').setAttribute('aria-pressed',String(!presets.some(el=>+el.dataset.limit===limit)));
+  const label=n=>n===0?'0':(n<0?'−':'+')+Math.abs(n);
+  $('bayTicks').replaceChildren(...[-1,-.5,0,.5,1].map(f=>{
+   const t=document.createElement('span');t.textContent=label(f*limit);return t
+  }));
+  $('bayCustom').hidden=true;$('customRange').setAttribute('aria-expanded','false');
+ }
+ function visit(){
+  if(mars)return;
+  $('motion').checked=true;$('baySettings').hidden=false;
+  if(+$('bayAlpha').value>=100)$('bayAlpha').value='30';
+  if(smallScreen())fold(true);
+  // Fit the geographic footprint in the unobstructed part of the map.
+  const compact=smallScreen(),left=compact?12:314,right=compact?65:98;
+  const top=compact?119:28,bottom=compact?146:90;
+  const spaceX=Math.max(118,wide-left-right),spaceY=Math.max(105,high-top-bottom);
+  const factor=sphere?cos(midY*rad):1;
+  const density=.94*Math.min(spaceX/((east-west)*factor),spaceY/(north-south));
+  const level=clamp(Math.floor(Math.log2(360*density/1024)),2,maxZoom());
+  const pixels=1024*2**level/360;
+  move(midX-(left-right)/(2*pixels*factor),midY+(top-bottom)/(2*pixels),level);
+  cv.focus({preventScroll:true})
+ }
+ function position(){
+  const pt=xy(midX,midY),enabled=$('motion').checked;
+  const pin=$('bayMarker'),legend=$('bayLegend');
+  const hit=pt && pt[0]>=0 && pt[0]<=wide && pt[1]>=0 && pt[1]<=high;
+  pin.hidden=!enabled||!hit||z>3||measuring;
+  if(!pin.hidden){
+   pin.style.left=pt[0]+'px';pin.style.top=pt[1]+'px';
+   pin.classList.toggle('towest',pt[0]>wide-161)
+  }
+  legend.hidden=!enabled||measuring||+$('bayAlpha').value===100||(!hit&&!visible(...box));
+ }
+ function paint(){
+  position();
+  if(!$('motion').checked||+$('bayAlpha').value===100)return;
+  eachExtent(...box,(...extent)=>{
+   const base=ranges.find(v=>v>=limit);
+   const im=image('bohai/velocity-'+base+'.png');
+   if(!im)return;
+   ct.save();
+   ct.globalAlpha=1-$('bayAlpha').value/100;
+   // Once pixels are resolved, keep sharp valid/no-data boundaries.
+   ct.imageSmoothingEnabled=(east-west)*sx<im.width;
+   blit(limit===base?im:recolor(im,base),...extent);
+   ct.restore()
+  })
+ }
+ $('visitBay').onclick=$('bayMarker').onclick=visit;
+ $('motion').oninput=()=>{$('baySettings').hidden=!$('motion').checked;update()};
+ $('bayAlpha').oninput=()=>{$('bayPct').textContent=$('bayAlpha').value+'%';redraw()};
+ for(const el of presets)el.onclick=()=>{apply(+el.dataset.limit);update()};
+ $('customRange').onclick=()=>{
+  const f=$('bayCustom');f.hidden=!f.hidden;
+  $('customRange').setAttribute('aria-expanded',String(!f.hidden));
+  if(!f.hidden){$('limitValue').focus();$('limitValue').select()}
+ };
+ $('bayCustom').onsubmit=e=>{
+  e.preventDefault();const v=$('limitValue').valueAsNumber;
+  if(Number.isInteger(v)&&v>=1&&v<=300){apply(v);$('customRange').focus();update()}
+ };
+ apply(30);
+ return {visit,paint}
+})();
 function tintLayer(c,color){
  const ctx=c.getContext('2d');ctx.globalCompositeOperation='source-in';ctx.fillStyle=color;ctx.fillRect(0,0,c.width,c.height);ctx.globalCompositeOperation='source-over'
 }
@@ -345,7 +443,7 @@ function paint(){
  if(!wide||!high)return;
  geometry();textureBounds();
  ct.imageSmoothingEnabled=true;
- if(mars){marsBase();layersOnMars()}else earthBase();
+ if(mars){marsBase();layersOnMars()}else {earthBase();bohai.paint()}
  prune();pump();showMessage();
  try{project();extras()}catch(e){notice('Imagery unavailable. Retry the layer.');console.error(e)}
 }
@@ -457,8 +555,9 @@ function choices(){
   for(const t of tiles.filter(t=>t.code.includes(term))){
    const [x,y]=t.box;add(t.code,'View tile',()=>move(x+2,y+2,clamp(Math.floor(Math.log2(Math.min(wide*.8,high*.85)*360/4096)),3,8)))
   }
- }else if(!term){
-  for(const [place,x,y] of [['East Asia',112,30],['Africa',18,7],['North America',-100,43],['South America',-60,-17],['Australia',134,-25],['Europe',13,49]])add(place,'Go to',()=>move(x,y,2))
+ }else if(!term||'BOHAI BAY'.includes(term)||term==='渤海湾'){
+  add('Bohai Bay','Vertical land motion',bohai.visit);
+  if(!term)for(const [place,x,y] of [['East Asia',112,30],['Africa',18,7],['North America',-100,43],['South America',-60,-17],['Australia',134,-25],['Europe',13,49]])add(place,'Go to',()=>move(x,y,2))
  }
  if(!hits.firstChild)hits.textContent=mars?'Enter a CTX tile or lon, lat.':'Enter longitude, latitude.'
 }
@@ -492,3 +591,4 @@ new ResizeObserver(()=>{
 }).observe(cv);
 resize();
 if(location.hash==='#mars')selectPlanet(true);
+else if(location.hash==='#bohai')bohai.visit();

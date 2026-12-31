@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Explore Earth and Mars in 3D. Inspect CTX imagery and CraterSAM rim maps in Valles Marineris.">
+<meta name="description" content="Explore vertical land motion in Bohai Bay on Earth and CTX imagery and CraterSAM rim maps in Valles Marineris on Mars.">
 <meta name="theme-color" content="#090f19"><meta name="referrer" content="no-referrer">
 <title>Let's explore!</title>
-<link rel="icon" href="icon.svg"><link rel="stylesheet" href="atlas.css?v=6">
+<link rel="icon" href="icon.svg"><link rel="stylesheet" href="atlas.css?v=8">
 </head>
 <body data-planet="earth">
 <header>
@@ -42,6 +42,21 @@
 <label class="row"><i class="patch"></i>Satellite imagery<input type="checkbox" role="switch" id="earthbase" checked></label>
 <label class="row"><i class="cloud"></i>Cloud cover<input type="checkbox" role="switch" id="clouds" checked></label>
 <label class="row"><i class="grid"></i>Graticule<input type="checkbox" role="switch" id="graticule"></label>
+<section class="bay" aria-label="Bohai Bay">
+  <label class="row"><i class="motion-key"></i>Vertical land motion<input type="checkbox" role="switch" id="motion" checked></label>
+  <div id="baySettings">
+    <label class="row alpha">Transparency<input type="range" min="0" max="100" step="5" id="bayAlpha" value="30"><output id="bayPct" for="bayAlpha">30%</output></label>
+    <div class="bay-title" id="rangeLabel">Color range <span>mm/yr</span></div>
+    <div class="presets" role="group" aria-labelledby="rangeLabel">
+      <button data-limit="30" aria-pressed="true">±30</button><button data-limit="60" aria-pressed="false">±60</button>
+      <button data-limit="100" aria-pressed="false">±100</button><button id="customRange" aria-expanded="false" aria-controls="bayCustom" aria-pressed="false">Custom</button>
+    </div>
+    <form id="bayCustom" hidden>
+      <label for="limitValue">±</label><input type="number" inputmode="numeric" min="1" max="300" step="1" id="limitValue" aria-label="Custom half-range, 1 to 300 millimeters per year" value="300" required><span>mm/yr</span><button>Apply</button>
+    </form>
+  </div>
+  <button class="call" id="visitBay">Explore Bohai Bay <span aria-hidden="true">↗</span></button>
+</section>
 <button class="call" id="visit">Explore Mars <span>↗</span></button></div>
 <div class="mars-only">
 <label class="row"><i class="ring"></i>Large craters<input type="checkbox" role="switch" id="large" checked></label><small>20,977 rims · 1 km catalogue</small>
@@ -54,6 +69,13 @@
 <label class="row"><i class="grid"></i>Tile grid<input type="checkbox" role="switch" id="grid"></label>
 <button class="call" id="all">Valles Marineris <span>Full extent ↗</span></button>
 </div></div></section></aside>
+<button class="earth-only" id="bayMarker" hidden title="Zoom to Bohai Bay" aria-label="Zoom to Bohai Bay"><i></i><span>Bohai Bay ↗</span></button>
+<section class="earth-only" id="bayLegend" aria-label="Bohai Bay color scale" hidden>
+  <div class="bay-title">Mean vertical velocity <span>mm/yr</span></div>
+  <div class="bay-ramp"></div>
+  <div id="bayTicks" aria-live="polite"></div>
+  <div class="bay-key"><span>Subsidence</span><span>Uplift</span></div>
+</section>
 <div class="tools">
 <div id="modes"><button id="globe" aria-pressed="true">3D</button><button id="plane" aria-pressed="false">2D</button></div>
 <div><button id="home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24"><path d="m3 10 9-8 9 8M5 9v11h5v-6h4v6h5V9"/></svg></button></div>
@@ -76,8 +98,11 @@
 <dialog id="guide"><form method="dialog"><button aria-label="Close">×</button></form><h2>Let's explore!</h2>
 <p>Pick a planet. Drag to turn the globe, then scroll, pinch or use + and −. Switch between a globe and a flat map at the same location. Search longitude, latitude in degrees or a CTX tile ID on Mars.</p>
 <p>Measure with R. Add points, then press Enter to finish. Backspace undoes a point. Great-circle distances use a radius of 6,371.009 km for Earth and 3,396.190 km for Mars, without terrain relief.</p>
+<h3>Bohai Bay, China</h3>
+<p>Select Explore Bohai Bay to see mean vertical land motion in millimeters per year. Red indicates subsidence, blue indicates uplift, and white marks zero. Gaps show the basemap. The default range is ±30 mm/yr. Values beyond either end use the endpoint color. Choose a wider range to see stronger motion, or enter a custom limit from 1 to 300.</p>
+<p>This map uses color previews derived from a reconstructed velocity image. Custom ranges rescale the previews and are approximate. The source clips positive values above +50.48 mm/yr. Use the map for visual comparisons only.</p>
 <h3>Valles Marineris</h3><p>Choose Mars, then Full extent or Zoom to see all craters. Orange marks the rims. Large craters appear first. L0–4 shows ≥10 km, L5–6 ≥5 km and L7 the full 1 km catalogue. L8 adds smaller rims ≥500 m. L9 and L10 show both full crater layers. Mars zoom stops at L10.</p>
 <p id="summary"></p><p>Green outlines trace original SeamMap image footprints. The blue 4° grid marks CTX tiles, with unavailable small-crater tiles in pink. Cyan outlines are your own overlays. When a small and a large crater have an intersection over union (IoU) of at least 0.5, only the large crater outline is shown. Distinct smaller craters are retained.</p>
 <h3>Imagery and data</h3><p>Earth overview and illustrative clouds from <a href="https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets" target="_blank" rel="noopener">three.js planet textures</a>. Clouds are static and fade on zoom. Earth detail © Esri, Maxar, Earthstar Geographics and the GIS User Community. Mars overview fallback from <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), for orientation only. Global CTX Mosaic of Mars © NASA, JPL, MSSS, Caltech Murray Lab, via <a href="https://www.arcgis.com/home/item.html?id=30c4acfe36284b1784bf07d5d73f9e4d" target="_blank" rel="noopener">Esri</a>.</p>
 <p>Crater outlines by the project team. Public layers are raster previews. The map does not include individual crater records or source Shapefiles.</p></dialog>
-<script src="atlas.js?v=7"></script><script src="imports.js?v=4"></script></body></html>
+<script src="atlas.js?v=8"></script><script src="imports.js?v=4"></script></body></html>
