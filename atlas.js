@@ -318,7 +318,8 @@ const bohai=(()=>{
   if(!$('motion').checked||+$('bayAlpha').value===100)return;
   eachExtent(...box,(...extent)=>{
    const base=ranges.find(v=>v>=limit);
-   const im=image('bohai/velocity-'+base+'.png');
+   // Previews are rendered from minus the source velocity, including the custom scale.
+   const im=image('bohai/velocity-'+base+'.png?v=9');
    if(!im)return;
    ct.save();
    ct.globalAlpha=1-$('bayAlpha').value/100;
