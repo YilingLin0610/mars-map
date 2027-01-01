@@ -18,11 +18,12 @@ const ctxRoot='https://astro.arcgis.com/arcgis/rest/services/OnMars/CTX1/MapServ
 const needed=new Set(),failedAt=new Map(),active=new Map();
 let indexState='loading';
 const maskedCTX=new Set();
+const basemapFailure='Basemap download failed';
 function statusLine(text,state='loading',retry=false){
  const holder=$('busy');
  holder.classList.toggle('ok',state==='ok');holder.dataset.state=state;
  $('status').textContent=text;$('retryData').hidden=!retry;
- holder.title=maskedCTX.size?'Striped areas have no complete CTX tile at this zoom. Retry requests these tiles again.':
+ holder.title=maskedCTX.size?maskedCTX.size+(maskedCTX.size===1?' CTX tile masked. ':' CTX tiles masked. ')+'Select Retry to request missing images again.':
   state==='failed'?'Not all visible layers could be loaded. Retry requests the missing images.':''
 }
 function showMessage(){
@@ -39,8 +40,7 @@ function showMessage(){
  }
  if(failed.length&&!errors.length)errors.push('Imagery');
  if(maskedCTX.size){
-  const n=maskedCTX.size;
-  return statusLine('CTX · '+n+(n===1?' tile masked':' tiles masked')+(errors.length?' · Layers incomplete':''),'failed',true)
+  return statusLine(basemapFailure+(errors.length?' · Layers incomplete':''),'failed',true)
  }
  if(errors.length)return statusLine(errors.join(' + ')+' incomplete','failed',true);
  statusLine(restoredCTX?'Ready · CTX restored':'Ready','ok')
@@ -346,6 +346,10 @@ function marsBase(){
 function drawMaskLabels(){
  if(!mars||!$('source').checked||!maskBounds.length)return;
  g.save();g.textAlign='center';g.textBaseline='middle';
+ const rect=cv.getBoundingClientRect(),rx=wide/rect.width,ry=high/rect.height;
+ const controls=[...document.querySelectorAll('.panel,.tools,#search,#scale,#credit,#rulerPanel')]
+  .map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height)
+  .map(r=>[(r.left-rect.left-6)*rx,(r.top-rect.top-8)*ry,(r.right-rect.left+6)*rx,(r.bottom-rect.top+8)*ry]);
  for(const [x,y,e,b] of maskBounds){
   const inside=(a,c)=>{
    const loc=inverse(a,c);if(!loc)return false;
@@ -355,7 +359,7 @@ function drawMaskLabels(){
   // Keep text upright in globe mode and inside the visible part of the missing tile.
   const mid=xy((x+e)/2,(y+b)/2);
   const candidates=[];
-  if(mid)candidates.push([clamp(mid[0],75,wide-75),clamp(mid[1],32,high-32)]);
+  if(mid)candidates.push([clamp(mid[0],75,wide-75),clamp(mid[1],32,Math.max(32,high-32-48*ry))]);
   for(const f of [.33,.67,.12,.88])for(const v of [.33,.67,.12,.88]){
    const pt=xy(x+(e-x)*f,y+(b-y)*v);
    if(pt)candidates.push(pt)
@@ -363,6 +367,7 @@ function drawMaskLabels(){
   let spot,scale;
   for(scale of [1,.82,.63]){
    spot=candidates.find(([a,c])=>a>=67*scale&&a<wide-67*scale&&c>=28*scale&&c<high-28*scale&&
+    !controls.some(([l,t,r,b])=>a+67*scale>l&&a-67*scale<r&&c+28*scale>t&&c-28*scale<b)&&
     [-67,0,67].every(dx=>[-28,0,28].every(dy=>inside(a+dx*scale,c+dy*scale))));
    if(spot)break
   }
@@ -370,8 +375,8 @@ function drawMaskLabels(){
   g.save();g.translate(...spot.map(Math.round));g.scale(scale,scale);
   const tx=0,ty=0;
   g.fillStyle='#121b28ef';g.beginPath();g.roundRect(tx-66,ty-26,132,52,7);g.fill();
-  g.fillStyle='#fff';g.font='600 15px "Microsoft YaHei","Noto Sans CJK SC",sans-serif';g.fillText('下载失败',tx,ty-9);
-  g.font='12px "Segoe UI",sans-serif';g.fillStyle='#dbe3ef';g.fillText('Download failed',tx,ty+10);g.restore()
+  g.fillStyle='#fff';g.font='600 15px "Segoe UI",sans-serif';g.fillText('Basemap',tx,ty-10,118);
+  g.font='13px "Segoe UI",sans-serif';g.fillStyle='#e7edf6';g.fillText('download failed',tx,ty+10,118);g.restore()
  }
  g.restore()
 }
