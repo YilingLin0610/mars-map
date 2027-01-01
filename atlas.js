@@ -43,7 +43,7 @@ function showMessage(){
   return statusLine('CTX · '+n+(n===1?' tile masked':' tiles masked')+(errors.length?' · Layers incomplete':''),'failed',true)
  }
  if(errors.length)return statusLine(errors.join(' + ')+' incomplete','failed',true);
- statusLine('Ready','ok')
+ statusLine(restoredCTX?'Ready · CTX restored':'Ready','ok')
 }
 const redraw=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint()})};
 const offscreen=(x,y)=>{const c=document.createElement('canvas');c.width=x;c.height=y;return c};
@@ -67,7 +67,8 @@ function sparse(im,sz){
 async function fetchImage(url,refresh,controller){
  const timeout=setTimeout(()=>controller.abort(),13000);
  try{
-  const response=await fetch(url,{signal:controller.signal,cache:refresh?'reload':'default',referrerPolicy:'no-referrer'});
+  const srcUrl=refresh&&url.startsWith(ctxRoot)?url+'?blankTile=false':url;
+  const response=await fetch(srcUrl,{signal:controller.signal,cache:refresh?'reload':'default',referrerPolicy:'no-referrer'});
   if(!response.ok)throw Error('HTTP '+response.status);
   const bytes=new Uint8Array(await response.arrayBuffer());
   const jpeg=bytes[0]===255&&bytes[1]===216;
@@ -102,7 +103,17 @@ async function loadTile(url,grid){
    try{
     const im=await fetchImage(url,attempt>0||failedAt.has(url),ctrl);
     if(waiting.get(url)!==serial)return;
-    const c=grid?sparse(im,grid):im;
+    let c=grid?sparse(im,grid):im;
+    if(url.startsWith(ctxRoot)){
+     const level=Number(url.slice(ctxRoot.length).split('/')[0]);
+     if(level===11||level===12){
+      // Keep only the pixels needed at L10, even on very large screens.
+      const size=512>>(level-10);
+      c=offscreen(size,size);
+      const down=c.getContext('2d');down.imageSmoothingQuality='high';
+      down.drawImage(im,0,0,size,size)
+     }
+    }
     memo.set(url,{c,bytes:c.width*c.height*4,rev:serial});
     failedAt.delete(url);bad.delete(url);return
    }catch(error){
@@ -110,7 +121,7 @@ async function loadTile(url,grid){
     if(attempt===1){
      bad.add(url);failedAt.set(url,Date.now());return
     }
-    await new Promise(resolve=>setTimeout(resolve,250+Math.random()*200));
+    await new Promise(resolve=>setTimeout(resolve,(url.startsWith(ctxRoot+'12/')?750:250)+Math.random()*300));
     if(waiting.get(url)!==serial)return
    }
   }
@@ -275,8 +286,9 @@ function rectGrid(span,fn){
   }
  }
 }
-// Always render the exact MapServer row, column and zoom. A failed tile
-// is covered with an opaque hatch, never a global image or another zoom.
+// Retry at the requested level. Only a failed L10 tile may use its own
+// finer children down to L12. The map, scale and feature overlays stay at L10.
+let restoredCTX=false;
 let missingPattern;
 const maskBounds=[];
 function maskCTX(left,top,w,h){
@@ -293,22 +305,44 @@ function maskCTX(left,top,w,h){
 function marsBase(){
  if(!$('source').checked)return;
  const level=z;
- rectGrid(180/2**level,(i,j,x,y,e,b)=>{
-  const url=ctxRoot+level+'/'+j+'/'+i,im=image(url);
-  // Shared integer edges avoid overlaps or gaps at adjacent tile boundaries.
+ function drawCell(l,i,j,x,y,e,b){
+  // Clip to the geographic texture before requesting any child images.
   const left=Math.round(px(x)),top=Math.round(py(y));
-  const w=Math.round(px(e))-left,h=Math.round(py(b))-top;
-  if(w<=0||h<=0)return;
-  if(im)ct.drawImage(im,left,top,w,h);
-  else if(bad.has(url)){
-   maskedCTX.add(url);maskBounds.push([x,y,e,b]);
-   maskCTX(left,top,w,h)
-  }else{
-   ct.fillStyle='#242b34';ct.fillRect(left,top,w,h)
+  const right=Math.round(px(e)),bottom=Math.round(py(b));
+  if(left>=W||right<=0||top>=H||bottom<=0||right<=left||bottom<=top)return;
+  const url=ctxRoot+l+'/'+j+'/'+i,im=image(url),w=right-left,h=bottom-top;
+  if(im){
+   if(l>level)restoredCTX=true;
+   ct.drawImage(im,left,top,w,h);
+   return
   }
- })
+  if(!bad.has(url)){
+   ct.fillStyle='#242b34';ct.fillRect(left,top,w,h);
+   return
+  }
+  if(level===10&&l<12){
+   const mx=(x+e)/2,my=(y+b)/2;
+   // Rows increase southward. The four child boxes partition the parent exactly.
+   const start=maskBounds.length;
+   drawCell(l+1,2*i,2*j,x,y,mx,my);
+   drawCell(l+1,2*i+1,2*j,mx,y,e,my);
+   drawCell(l+1,2*i,2*j+1,x,my,mx,b);
+   drawCell(l+1,2*i+1,2*j+1,mx,my,e,b);
+   // Four entirely missing siblings need one label, without hiding any good quadrant.
+   if(maskBounds.length-start===4&&
+      maskBounds[start].every((n,k)=>n===[x,y,mx,my][k])&&
+      maskBounds[start+1].every((n,k)=>n===[mx,y,e,my][k])&&
+      maskBounds[start+2].every((n,k)=>n===[x,my,mx,b][k])&&
+      maskBounds[start+3].every((n,k)=>n===[mx,my,e,b][k])){
+    maskBounds.splice(start,4,[x,y,e,b])
+   }
+   return
+  }
+  maskedCTX.add(url);maskBounds.push([x,y,e,b]);
+  maskCTX(left,top,w,h)
+ }
+ rectGrid(180/2**level,(...cell)=>drawCell(level,...cell))
 }
-
 function drawMaskLabels(){
  if(!mars||!$('source').checked||!maskBounds.length)return;
  g.save();g.textAlign='center';g.textBaseline='middle';
@@ -326,13 +360,18 @@ function drawMaskLabels(){
    const pt=xy(x+(e-x)*f,y+(b-y)*v);
    if(pt)candidates.push(pt)
   }
-  const spot=candidates.find(([a,c])=>a>=70&&a<wide-70&&c>=30&&c<high-30&&
-    [-67,0,67].every(dx=>[-28,0,28].every(dy=>inside(a+dx,c+dy))));
+  let spot,scale;
+  for(scale of [1,.82,.63]){
+   spot=candidates.find(([a,c])=>a>=67*scale&&a<wide-67*scale&&c>=28*scale&&c<high-28*scale&&
+    [-67,0,67].every(dx=>[-28,0,28].every(dy=>inside(a+dx*scale,c+dy*scale))));
+   if(spot)break
+  }
   if(!spot)continue;
-  const [tx,ty]=spot.map(Math.round);
+  g.save();g.translate(...spot.map(Math.round));g.scale(scale,scale);
+  const tx=0,ty=0;
   g.fillStyle='#121b28ef';g.beginPath();g.roundRect(tx-66,ty-26,132,52,7);g.fill();
   g.fillStyle='#fff';g.font='600 15px "Microsoft YaHei","Noto Sans CJK SC",sans-serif';g.fillText('下载失败',tx,ty-9);
-  g.font='12px "Segoe UI",sans-serif';g.fillStyle='#dbe3ef';g.fillText('Download failed',tx,ty+10)
+  g.font='12px "Segoe UI",sans-serif';g.fillStyle='#dbe3ef';g.fillText('Download failed',tx,ty+10);g.restore()
  }
  g.restore()
 }
@@ -556,7 +595,7 @@ function extras(){
 }
 function paint(){
  if(!wide||!high)return;
- needed.clear();maskedCTX.clear();maskBounds.length=0;
+ needed.clear();maskedCTX.clear();maskBounds.length=0;restoredCTX=false;
  try{
   geometry();textureBounds();ct.imageSmoothingEnabled=true;
   if(mars){marsBase();layersOnMars()}else {earthBase();bohai.paint()}
