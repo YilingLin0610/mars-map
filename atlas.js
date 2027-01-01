@@ -251,15 +251,16 @@ function earthBase(){
 const bohai=(()=>{
  const box=[116.269627,36.93593159701492,119.89391232862191,40.178931];
  const [west,south,east,north]=box,midX=(west+east)/2,midY=(south+north)/2;
- const ramp=['#b21838','#f87954','#fffdf8','#62b9e2','#1749ac'];
+ const ramp=["#132e93","#129bd9","#fcfcfa","#ff912c","#b2182b"];
  const stops=ramp.map(hex=>hex.slice(1).match(/../g).map(v=>parseInt(v,16)));
  const gradient='linear-gradient(90deg,'+ramp.join(',')+')';
  document.documentElement.style.setProperty('--velocity',gradient);
- const ranges=[30,60,100,300],presets=[...document.querySelectorAll('[data-limit]')];
- let limit=30,customPreview=null;
+ const ranges=[30,50,60,100,300],presets=[...document.querySelectorAll('[data-limit]')];
+ const defaultLimit=50;
+ let limit=defaultLimit,customPreview=null;
  function color(i){
-  const a=clamp(i,0,240)/60,k=Math.min(3,Math.floor(a)),f=a-k;
-  return stops[k].map((v,j)=>Math.round((1-f)*v+f*stops[k+1][j]))
+  const a=clamp(i,0,240),k=Math.min(3,Math.floor(a/60)),f=a-60*k;
+  return stops[k].map((v,j)=>Math.round(((60-f)*v+f*stops[k+1][j])/60))
  }
  // Build a small display-color lookup only when the user chooses a custom scale.
  function recolor(im,base){
@@ -289,7 +290,7 @@ const bohai=(()=>{
  function visit(){
   if(mars)return;
   $('motion').checked=true;$('baySettings').hidden=false;
-  if(+$('bayAlpha').value>=100)$('bayAlpha').value='30';
+  if(+$('bayAlpha').value>=100){$('bayAlpha').value='20';$('bayPct').textContent='20%'}
   if(smallScreen())fold(true);
   // Fit the geographic footprint in the unobstructed part of the map.
   const compact=smallScreen(),left=compact?12:314,right=compact?65:98;
@@ -318,8 +319,8 @@ const bohai=(()=>{
   if(!$('motion').checked||+$('bayAlpha').value===100)return;
   eachExtent(...box,(...extent)=>{
    const base=ranges.find(v=>v>=limit);
-   // Previews are rendered from minus the source velocity, including the custom scale.
-   const im=image('bohai/velocity-'+base+'.png?v=9');
+   // All previews preserve the source sign. Blue is negative and red is positive.
+   const im=image('bohai/velocity-'+base+'.png?v=11');
    if(!im)return;
    ct.save();
    ct.globalAlpha=1-$('bayAlpha').value/100;
@@ -342,7 +343,7 @@ const bohai=(()=>{
   e.preventDefault();const v=$('limitValue').valueAsNumber;
   if(Number.isInteger(v)&&v>=1&&v<=300){apply(v);$('customRange').focus();update()}
  };
- apply(30);
+ apply(defaultLimit);
  return {visit,paint}
 })();
 function tintLayer(c,color){
