@@ -14,10 +14,36 @@ const radius=()=>mars?3396190:6371008.8;
 const planet=()=>mars?'mars':'earth';
 const publishedBoundary='';
 function notice(msg){clearTimeout(timer);$('notice').textContent=msg;$('notice').hidden=!msg;timer=setTimeout(()=>$('notice').hidden=true,4300)}
+const ctxRoot='https://astro.arcgis.com/arcgis/rest/services/OnMars/CTX1/MapServer/tile/';
+const needed=new Set(),failedAt=new Map(),active=new Map();
+let indexState='loading';
+const maskedCTX=new Set();
+function statusLine(text,state='loading',retry=false){
+ const holder=$('busy');
+ holder.classList.toggle('ok',state==='ok');holder.dataset.state=state;
+ $('status').textContent=text;$('retryData').hidden=!retry;
+ holder.title=maskedCTX.size?'Striped areas have no complete CTX tile at this zoom. Retry requests these tiles again.':
+  state==='failed'?'Not all visible layers could be loaded. Retry requests the missing images.':''
+}
 function showMessage(){
- const n=Array.from(waiting.values()).filter(t=>t===serial).length;
- $('busy').classList.toggle('ok',!n);$('status').textContent=n?'Loading imagery…':bad.size?'Some images unavailable':'Ready';
- $('retryData').hidden=!bad.size
+ const needIndex=mars&&['large','craters','grid','seams'].some(id=>$(id).checked);
+ const urls=[...needed],left=urls.filter(u=>!memo.has(u)&&!bad.has(u)).length;
+ const failed=urls.filter(u=>bad.has(u)&&!u.startsWith(ctxRoot));
+ if(needIndex&&indexState==='loading')return statusLine('Loading layers…');
+ if(left)return statusLine('Loading · '+left+' left'+(maskedCTX.size?' · '+maskedCTX.size+' masked':''));
+ if(needIndex&&indexState==='failed')return statusLine('Layer index unavailable','failed',true);
+ const errors=[];
+
+ for(const [prefix,name] of [['rims/','Craters'],['crater-views/','Craters'],['seams/','Seams'],['bohai/','Bohai Bay'],['qtp/','QTP']]){
+  if(failed.some(u=>u.startsWith(prefix))&&!errors.includes(name))errors.push(name)
+ }
+ if(failed.length&&!errors.length)errors.push('Imagery');
+ if(maskedCTX.size){
+  const n=maskedCTX.size;
+  return statusLine('CTX · '+n+(n===1?' tile masked':' tiles masked')+(errors.length?' · Layers incomplete':''),'failed',true)
+ }
+ if(errors.length)return statusLine(errors.join(' + ')+' incomplete','failed',true);
+ statusLine('Ready','ok')
 }
 const redraw=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint()})};
 const offscreen=(x,y)=>{const c=document.createElement('canvas');c.width=x;c.height=y;return c};
@@ -37,31 +63,76 @@ function sparse(im,sz){
  }
  sheet.width=0;return c
 }
+// Some CTX responses are truncated even with HTTP 200 and a successful img.onload.
+async function fetchImage(url,refresh,controller){
+ const timeout=setTimeout(()=>controller.abort(),13000);
+ try{
+  const response=await fetch(url,{signal:controller.signal,cache:refresh?'reload':'default',referrerPolicy:'no-referrer'});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  const bytes=new Uint8Array(await response.arrayBuffer());
+  const jpeg=bytes[0]===255&&bytes[1]===216;
+  const png=bytes[0]===137&&bytes[1]===80;
+  if(jpeg&&(bytes.at(-2)!==255||bytes.at(-1)!==217))throw Error('Incomplete JPEG');
+  if(png&&String.fromCharCode(...bytes.subarray(-8,-4))!=='IEND')throw Error('Incomplete PNG');
+  if(!jpeg&&!png)throw Error('Invalid tile');
+  const im=new Image(),src=URL.createObjectURL(new Blob([bytes],{type:jpeg?'image/jpeg':'image/png'}));
+  try{
+   im.src=src;await im.decode();
+   if(url.startsWith(ctxRoot)){
+    if(im.naturalWidth!==512||im.naturalHeight!==512)throw Error('Invalid CTX dimensions');
+    if(png){
+     const probe=offscreen(20,20).getContext('2d');
+     probe.drawImage(im,0,0,20,20);
+     const data=probe.getImageData(0,0,20,20).data;
+     for(let i=3;i<data.length;i+=4)if(!data[i])throw Error('Empty CTX pixels')
+    }
+   }
+   return im
+  }finally{URL.revokeObjectURL(src)}
+ }finally{clearTimeout(timeout)}
+}
 let running=0;const pending=[];
+function repaintSoon(){
+ if(!paintDeadline)paintDeadline=setTimeout(()=>{paintDeadline=null;redraw()},50)
+}
+async function loadTile(url,grid){
+ try{
+  for(let attempt=0;attempt<=1;attempt++){
+   const ctrl=new AbortController();active.set(url,ctrl);
+   try{
+    const im=await fetchImage(url,attempt>0||failedAt.has(url),ctrl);
+    if(waiting.get(url)!==serial)return;
+    const c=grid?sparse(im,grid):im;
+    memo.set(url,{c,bytes:c.width*c.height*4,rev:serial});
+    failedAt.delete(url);bad.delete(url);return
+   }catch(error){
+    if(waiting.get(url)!==serial)return;
+    if(attempt===1){
+     bad.add(url);failedAt.set(url,Date.now());return
+    }
+    await new Promise(resolve=>setTimeout(resolve,250+Math.random()*200));
+    if(waiting.get(url)!==serial)return
+   }
+  }
+ }finally{
+  running--;active.delete(url);
+  const visible=waiting.get(url)===serial;
+  waiting.delete(url);pump();
+  if(visible)repaintSoon()
+ }
+}
 function pump(){
- while(running<7&&pending.length){
+ while(running<8&&pending.length){
   const [url,grid]=pending.shift();
   if(waiting.get(url)!==serial){waiting.delete(url);continue}
-  running++;
-  const im=new Image();im.crossOrigin='anonymous';im.referrerPolicy='no-referrer';
-  im.onload=()=>end(true);im.onerror=()=>end(false);
-  function end(ok){
-   running--;const visible=waiting.get(url)===serial;waiting.delete(url);
-   if(!visible){pump();showMessage();return}
-   try{
-    if(!ok)throw Error('Failed to load image');
-    const c=grid?sparse(im,grid):im;
-    memo.set(url,{c,bytes:c.width*c.height*4,rev:serial})
-   }catch(e){bad.add(url)}
-   pump();showMessage();
-   clearTimeout(paintDeadline);paintDeadline=setTimeout(redraw,waiting.size?100:0)
-  }
-  im.src=url
+  running++;loadTile(url,grid)
  }
 }
 function image(url,grid=0){
+ needed.add(url);
  const rec=memo.get(url);
  if(rec){rec.rev=serial;return rec.c}
+ if(bad.has(url)&&Date.now()-(failedAt.get(url)||0)>120000)bad.delete(url);
  if(!bad.has(url)){
   if(!waiting.has(url))pending.push([url,grid]);
   waiting.set(url,serial)
@@ -204,22 +275,66 @@ function rectGrid(span,fn){
   }
  }
 }
+// Always render the exact MapServer row, column and zoom. A failed tile
+// is covered with an opaque hatch, never a global image or another zoom.
+let missingPattern;
+const maskBounds=[];
+function maskCTX(left,top,w,h){
+ if(!missingPattern){
+  const swatch=offscreen(18,18),s=swatch.getContext('2d');
+  s.fillStyle='#303944';s.fillRect(0,0,18,18);
+  s.strokeStyle='#485563';s.lineWidth=3;s.beginPath();
+  for(let k=0;k<=36;k+=18){s.moveTo(k,0);s.lineTo(k-18,18)}
+  s.stroke();missingPattern=ct.createPattern(swatch,'repeat')
+ }
+ ct.fillStyle=missingPattern;
+ ct.fillRect(left,top,w,h)
+}
 function marsBase(){
  if(!$('source').checked)return;
- if(z<2)globalImage('mars.jpg');
- const l=clamp(Math.round(Math.log2(Math.min(sx,sy)*180/512)),0,z);
- const root='https://astro.arcgis.com/arcgis/rest/services/OnMars/CTX1/MapServer/tile/';
- rectGrid(180/2**l,(i,j,x,y,e,b)=>{
-  for(let d=0;d<=Math.min(2,l);d++){
-   const f=2**d,url=root+(l-d)+'/'+Math.floor(j/f)+'/'+Math.floor(i/f);
-   const im=image(url);
-   if(im){
-    ct.drawImage(im,(i%f)*512/f,(j%f)*512/f,512/f,512/f,px(x),py(y),px(e)-px(x)+.32,py(b)-py(y)+.32);
-    break
-   }
-   if(!bad.has(url))break
+ const level=z;
+ rectGrid(180/2**level,(i,j,x,y,e,b)=>{
+  const url=ctxRoot+level+'/'+j+'/'+i,im=image(url);
+  // Shared integer edges avoid overlaps or gaps at adjacent tile boundaries.
+  const left=Math.round(px(x)),top=Math.round(py(y));
+  const w=Math.round(px(e))-left,h=Math.round(py(b))-top;
+  if(w<=0||h<=0)return;
+  if(im)ct.drawImage(im,left,top,w,h);
+  else if(bad.has(url)){
+   maskedCTX.add(url);maskBounds.push([x,y,e,b]);
+   maskCTX(left,top,w,h)
+  }else{
+   ct.fillStyle='#242b34';ct.fillRect(left,top,w,h)
   }
  })
+}
+
+function drawMaskLabels(){
+ if(!mars||!$('source').checked||!maskBounds.length)return;
+ g.save();g.textAlign='center';g.textBaseline='middle';
+ for(const [x,y,e,b] of maskBounds){
+  const inside=(a,c)=>{
+   const loc=inverse(a,c);if(!loc)return false;
+   const u=wrap(loc[0]-(x+e)/2);
+   return Math.abs(u)<(e-x)/2&&loc[1]<y&&loc[1]>b
+  };
+  // Keep text upright in globe mode and inside the visible part of the missing tile.
+  const mid=xy((x+e)/2,(y+b)/2);
+  const candidates=[];
+  if(mid)candidates.push([clamp(mid[0],75,wide-75),clamp(mid[1],32,high-32)]);
+  for(const f of [.33,.67,.12,.88])for(const v of [.33,.67,.12,.88]){
+   const pt=xy(x+(e-x)*f,y+(b-y)*v);
+   if(pt)candidates.push(pt)
+  }
+  const spot=candidates.find(([a,c])=>a>=70&&a<wide-70&&c>=30&&c<high-30&&
+    [-67,0,67].every(dx=>[-28,0,28].every(dy=>inside(a+dx,c+dy))));
+  if(!spot)continue;
+  const [tx,ty]=spot.map(Math.round);
+  g.fillStyle='#121b28ef';g.beginPath();g.roundRect(tx-66,ty-26,132,52,7);g.fill();
+  g.fillStyle='#fff';g.font='600 15px "Microsoft YaHei","Noto Sans CJK SC",sans-serif';g.fillText('下载失败',tx,ty-9);
+  g.font='12px "Segoe UI",sans-serif';g.fillStyle='#dbe3ef';g.fillText('Download failed',tx,ty+10)
+ }
+ g.restore()
 }
 function earthBase(){
  if(!$('earthbase').checked)return;
@@ -246,92 +361,90 @@ function earthBase(){
   }
  }
 }
-// Only opaque color previews and a transparent no-data mask are public.
-// The footprint uses the outer pixel edges of the WGS 84 grid.
+// Both Earth overlays use the same colors. Only display PNGs are served.
 const bohai=(()=>{
- const box=[116.269627,36.93593159701492,119.89391232862191,40.178931];
- const [west,south,east,north]=box,midX=(west+east)/2,midY=(south+north)/2;
- const ramp=["#132e93","#129bd9","#fcfcfa","#ff912c","#b2182b"];
+ const ramp=["#7072ff","#7174ff","#7476ff","#7578ff","#767aff","#787cff","#797fff","#7b81ff","#7c83ff","#7d85ff","#7d87ff","#7e88ff","#7e89ff","#7f8aff","#7f8bff","#808dff","#818fff","#8191ff","#8292ff","#8494ff","#8596ff","#8598ff","#8599ff","#859bff","#869dff","#879eff","#87a0ff","#86a1ff","#86a3ff","#87a4ff","#87a5ff","#88a7ff","#88a8ff","#88aaff","#88adff","#88afff","#8ab1ff","#8ab1ff","#89b3ff","#89b4ff","#8ab6ff","#8ab8ff","#8ab9ff","#8abaff","#8abcff","#8abeff","#89c0ff","#8ac1ff","#8ac3ff","#8ac5ff","#89c6ff","#88c8ff","#88caff","#88ccff","#87ceff","#87d0ff","#87d2ff","#87d4ff","#87d6ff","#87d8ff","#86d8ff","#85daff","#84dbff","#83ddff","#83deff","#82e0ff","#82e2ff","#81e4ff","#80e5ff","#7ee9ff","#7debff","#7cedff","#7cefff","#7bf1ff","#79f2ff","#76f4ff","#74f6ff","#72f8ff","#6ef9fe","#69fbfe","#69fdfe","#6efffd","#74fffc","#7bfffa","#81fff9","#85fff7","#89fff5","#8bfff5","#8ffff3","#93fff1","#96ffef","#98ffee","#9affec","#9dffeb","#a0ffe9","#a2ffe8","#a4ffe6","#a6ffe4","#a8ffe2","#abffe0","#adffdf","#afffdd","#b0ffdc","#b2ffdb","#b5ffda","#b7ffd8","#b9ffd6","#bbffd5","#bdffd3","#beffd2","#c1ffcf","#c3ffcd","#c3ffcb","#c5ffca","#c6ffc8","#c8ffc6","#c9ffc5","#caffc4","#cbffc3","#ccffc1","#ceffc0","#cfffbe","#d0ffbe","#d2ffbb","#d3ffb9","#d5ffb8","#d6ffb7","#d7ffb5","#d8ffb3","#d9ffb2","#daffb0","#dbffaf","#ddffae","#deffac","#dfffaa","#e0ffa8","#e1ffa7","#e2ffa5","#e3ffa3","#e5ffa1","#e6ffa0","#e7ff9e","#e9ff9d","#eaff9b","#ebff98","#edff96","#eeff95","#eeff93","#efff90","#efff90","#f0ff8d","#f1ff8b","#f3ff8a","#f3ff88","#f5ff86","#f6ff85","#f7ff84","#f7ff82","#f8ff7f","#f9ff7c","#faff79","#faff76","#fbfe74","#fcfe72","#fdfd6e","#fefc69","#fffb67","#fffa67","#fff867","#fff667","#fff567","#fff467","#fff367","#fff267","#fff167","#ffee67","#ffed67","#ffec67","#ffea66","#ffe966","#ffe766","#ffe567","#ffe366","#ffe266","#ffe166","#ffe067","#ffde66","#ffdd66","#ffdb66","#ffda67","#ffd967","#ffd867","#ffd567","#ffd467","#ffd267","#ffcf67","#ffcd67","#ffcb67","#ffca67","#ffc967","#ffc767","#ffc667","#ffc467","#ffc266","#ffc066","#ffbe67","#ffbe67","#ffbd67","#ffbc67","#ffba67","#ffb867","#ffb767","#ffb667","#ffb467","#ffb367","#ffb266","#ffb066","#ffae67","#ffac67","#ffa966","#ffa766","#ffa667","#ffa467","#ffa367","#ffa167","#ff9f67","#ff9e67","#ff9d67","#ff9b66","#ff9966","#ff9866","#ff9767","#ff9567","#ff9267","#ff9066","#ff8e66","#ff8c67","#ff8b67","#ff8a67","#ff8867","#ff8868"];
  const stops=ramp.map(hex=>hex.slice(1).match(/../g).map(v=>parseInt(v,16)));
- const gradient='linear-gradient(90deg,'+ramp.join(',')+')';
- document.documentElement.style.setProperty('--velocity',gradient);
- const ranges=[30,50,60,100,300],presets=[...document.querySelectorAll('[data-limit]')];
- const defaultLimit=50;
- let limit=defaultLimit,customPreview=null;
- function color(i){
-  const a=clamp(i,0,240),k=Math.min(3,Math.floor(a/60)),f=a-60*k;
-  return stops[k].map((v,j)=>Math.round(((60-f)*v+f*stops[k+1][j])/60))
- }
- // Build a small display-color lookup only when the user chooses a custom scale.
+ document.documentElement.style.setProperty('--velocity','linear-gradient(to top,'+ramp.join(',')+')');
+ const bay={box:[116.269627,36.93593159701492,119.89391232862191,40.178931],toggle:'motion',pin:'bayMarker',scale:'bayScale'};
+ const qtp={box:[72.49538571758512,25.496010818495066,106.50461428241489,41.503989181504934],toggle:'plateau',pin:'qtpMarker',scale:'qtpScale'};
+ const ranges=[30,50,60,100,200,300],presets=[...document.querySelectorAll('[data-limit]')];
+ let limit=200,custom=null;
  function recolor(im,base){
-  if(customPreview)return customPreview;
-  const c=offscreen(im.width,im.height),ctx=c.getContext('2d',{willReadFrequently:true});
+  if(custom)return custom;
+  const canvas=offscreen(im.width,im.height),ctx=canvas.getContext('2d',{willReadFrequently:true});
   ctx.drawImage(im,0,0);
-  const pixels=ctx.getImageData(0,0,c.width,c.height),d=pixels.data,lut=new Map();
+  const pixels=ctx.getImageData(0,0,canvas.width,canvas.height),d=pixels.data,lut=new Map();
   const key=(r,g,b)=>(r<<16)|(g<<8)|b;
-  for(let i=0;i<=240;i++)lut.set(key(...color(i)),color(120+(i-120)*base/limit));
+  stops.forEach((rgb,i)=>lut.set(key(...rgb),stops[clamp(Math.round(120+(i-120)*base/limit),0,240)]));
   for(let i=0;i<d.length;i+=4){
    if(!d[i+3])continue;
    const v=lut.get(key(d[i],d[i+1],d[i+2]));
    if(v){d[i]=v[0];d[i+1]=v[1];d[i+2]=v[2]}
   }
-  ctx.putImageData(pixels,0,0);customPreview=c;return c
+  ctx.putImageData(pixels,0,0);custom=canvas;return canvas
  }
  function apply(value){
-  limit=value;customPreview=null;
+  limit=value;custom=null;
   for(const el of presets)el.setAttribute('aria-pressed',String(+el.dataset.limit===limit));
   $('customRange').setAttribute('aria-pressed',String(!presets.some(el=>+el.dataset.limit===limit)));
-  const label=n=>n===0?'0':(n<0?'−':'+')+Math.abs(n);
-  $('bayTicks').replaceChildren(...[-1,-.5,0,.5,1].map(f=>{
-   const t=document.createElement('span');t.textContent=label(f*limit);return t
+  $('bayTicks').replaceChildren(...['+'+limit,'0','−'+limit].map(s=>{
+   const t=document.createElement('span');t.textContent=s;return t
   }));
   $('bayCustom').hidden=true;$('customRange').setAttribute('aria-expanded','false');
  }
- function visit(){
+ function focus(area){
   if(mars)return;
-  $('motion').checked=true;$('baySettings').hidden=false;
-  if(+$('bayAlpha').value>=100){$('bayAlpha').value='20';$('bayPct').textContent='20%'}
-  if(smallScreen())fold(true);
-  // Fit the geographic footprint in the unobstructed part of the map.
-  const compact=smallScreen(),left=compact?12:314,right=compact?65:98;
-  const top=compact?119:28,bottom=compact?146:90;
-  const spaceX=Math.max(118,wide-left-right),spaceY=Math.max(105,high-top-bottom);
+  $(area.toggle).checked=true;
+  $('baySettings').hidden=!$('motion').checked;
+  if(+$('bayAlpha').value===100){$('bayAlpha').value='0';$('bayPct').textContent='0%'}
+  const [west,south,east,north]=area.box,midX=(west+east)/2,midY=(south+north)/2;
+  const compact=smallScreen(),left=compact?12:314,right=compact?65:155;
+  if(compact)fold(true);
+  const top=compact?103:28,bottom=compact?170:70;
   const factor=sphere?cos(midY*rad):1;
-  const density=.94*Math.min(spaceX/((east-west)*factor),spaceY/(north-south));
-  const level=clamp(Math.floor(Math.log2(360*density/1024)),2,maxZoom());
+  const density=.95*Math.min(Math.max(114,wide-left-right)/((east-west)*factor),Math.max(108,high-top-bottom)/(north-south));
+  const fit=Math.floor(Math.log2(360*density/1024));
+  const phoneQtp=area===qtp&&compact&&wide>=348&&sphere&&high>=465;
+  const level=clamp(fit,phoneQtp?2:1,maxZoom());
   const pixels=1024*2**level/360;
-  move(midX-(left-right)/(2*pixels*factor),midY+(top-bottom)/(2*pixels),level);
+  move(midX+(phoneQtp?12:right-left)/(2*pixels*factor),midY+(top-bottom)/(2*pixels),level);
   cv.focus({preventScroll:true})
  }
- function position(){
-  const pt=xy(midX,midY),enabled=$('motion').checked;
-  const pin=$('bayMarker'),legend=$('bayLegend');
-  const hit=pt && pt[0]>=0 && pt[0]<=wide && pt[1]>=0 && pt[1]<=high;
-  pin.hidden=!enabled||!hit||z>3||measuring;
+ function draw(area){
+  const [west,south,east,north]=area.box,enabled=$(area.toggle).checked;
+  const pt=xy((west+east)/2,(south+north)/2),pin=$(area.pin);
+  const hit=pt&&pt[0]>=0&&pt[0]<=wide&&pt[1]>=0&&pt[1]<=high;
+  pin.hidden=!enabled||!hit||z>(area===bay?3:0)||measuring;
   if(!pin.hidden){
    pin.style.left=pt[0]+'px';pin.style.top=pt[1]+'px';
-   pin.classList.toggle('towest',pt[0]>wide-161)
+   pin.classList.toggle('towest',area===bay?pt[0]>wide-123:pt[0]>98)
   }
-  legend.hidden=!enabled||measuring||+$('bayAlpha').value===100||(!hit&&!visible(...box));
+  const shown=enabled&&+$('bayAlpha').value<100&&visible(...area.box);
+  const onMap=(x,y)=>{const p=xy(x,y);return p&&p[0]>=0&&p[0]<=wide&&p[1]>=0&&p[1]<=high};
+  const nearby=hit||[west,(west+east)/2,east].some(x=>[north,(north+south)/2,south].some(y=>onMap(x,y)))||
+   (lon>=west&&lon<=east&&lat>=south&&lat<=north);
+  $(area.scale).hidden=!shown||!nearby;
+  if(!shown)return false;
+  const base=ranges.find(v=>v>=limit);
+  const im=image(area===qtp?'qtp/velocity-1km.png?v=12':'bohai/velocity-'+base+'.png?v=12');
+  if(im){
+   ct.save();ct.globalAlpha=1-$('bayAlpha').value/100;
+   ct.imageSmoothingEnabled=(east-west)*sx<im.width;
+   eachExtent(...area.box,(...ext)=>blit(area===bay&&base!==limit?recolor(im,base):im,...ext));
+   ct.restore()
+  }
+  return !!nearby
  }
  function paint(){
-  position();
-  if(!$('motion').checked||+$('bayAlpha').value===100)return;
-  eachExtent(...box,(...extent)=>{
-   const base=ranges.find(v=>v>=limit);
-   // All previews preserve the source sign. Blue is negative and red is positive.
-   const im=image('bohai/velocity-'+base+'.png?v=11');
-   if(!im)return;
-   ct.save();
-   ct.globalAlpha=1-$('bayAlpha').value/100;
-   // Once pixels are resolved, keep sharp valid/no-data boundaries.
-   ct.imageSmoothingEnabled=(east-west)*sx<im.width;
-   blit(limit===base?im:recolor(im,base),...extent);
-   ct.restore()
-  })
+  const one=draw(bay),two=draw(qtp);
+  $('bayLegend').hidden=measuring||(!one&&!two)
  }
+ const visit=()=>focus(bay),plateau=()=>focus(qtp);
  $('visitBay').onclick=$('bayMarker').onclick=visit;
+ $('visitPlateau').onclick=$('qtpMarker').onclick=plateau;
  $('motion').oninput=()=>{$('baySettings').hidden=!$('motion').checked;update()};
+ $('plateau').oninput=()=>update();
  $('bayAlpha').oninput=()=>{$('bayPct').textContent=$('bayAlpha').value+'%';redraw()};
  for(const el of presets)el.onclick=()=>{apply(+el.dataset.limit);update()};
  $('customRange').onclick=()=>{
@@ -343,8 +456,8 @@ const bohai=(()=>{
   e.preventDefault();const v=$('limitValue').valueAsNumber;
   if(Number.isInteger(v)&&v>=1&&v<=300){apply(v);$('customRange').focus();update()}
  };
- apply(defaultLimit);
- return {visit,paint}
+ apply(200);
+ return {visit,plateau,paint}
 })();
 function tintLayer(c,color){
  const ctx=c.getContext('2d');ctx.globalCompositeOperation='source-in';ctx.fillStyle=color;ctx.fillRect(0,0,c.width,c.height);ctx.globalCompositeOperation='source-over'
@@ -443,14 +556,17 @@ function extras(){
 }
 function paint(){
  if(!wide||!high)return;
- geometry();textureBounds();
- ct.imageSmoothingEnabled=true;
- if(mars){marsBase();layersOnMars()}else {earthBase();bohai.paint()}
- prune();pump();showMessage();
- try{project();extras()}catch(e){notice('Imagery unavailable. Retry the layer.');console.error(e)}
+ needed.clear();maskedCTX.clear();maskBounds.length=0;
+ try{
+  geometry();textureBounds();ct.imageSmoothingEnabled=true;
+  if(mars){marsBase();layersOnMars()}else {earthBase();bohai.paint()}
+  for(const [url,ctrl] of active)if(!needed.has(url))ctrl.abort();
+  prune();pump();project();extras();drawMaskLabels();
+  showMessage()
+ }catch(e){
+  statusLine('Render failed','failed',true);notice('Imagery unavailable. Retry the layer.');console.error(e)
+ }
 }
-
-
 let measuring=false,done=false,points=[],probe=null;
 function distance(a,b){
  const v=sin((a[1]-b[1])*rad/2)**2+cos(a[1]*rad)*cos(b[1]*rad)*sin((a[0]-b[0])*rad/2)**2;
@@ -504,7 +620,11 @@ for(const id of ['large','craters','source','seams','grid','earthbase','clouds',
 $('catalogNote').onclose=()=>{$('catalogBanner').hidden=false};
 $('showCatalogNote').onclick=()=>$('catalogNote').showModal();
 $('overlay').onclick=()=>$('attach').showModal();$('credits').onclick=$('help').onclick=()=>$('guide').showModal();
-$('retryData').onclick=()=>{if(!cat)location.reload();else{bad.clear();update()}};
+$('retryData').onclick=()=>{
+ for(const url of needed)bad.delete(url);
+ if(mars&&indexState==='failed')loadIndexes();
+ update()
+};
 if(!document.fullscreenEnabled)$('full').hidden=true;
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
 function zoomAt(x,y,d){
@@ -557,8 +677,9 @@ function choices(){
   for(const t of tiles.filter(t=>t.code.includes(term))){
    const [x,y]=t.box;add(t.code,'View tile',()=>move(x+2,y+2,clamp(Math.floor(Math.log2(Math.min(wide*.8,high*.85)*360/4096)),3,8)))
   }
- }else if(!term||'BOHAI BAY'.includes(term)||term==='渤海湾'){
-  add('Bohai Bay','Vertical land motion',bohai.visit);
+}else{
+  if(!term||'BOHAI BAY'.includes(term)||term==='渤海湾')add('Bohai Bay','Vertical velocity · ±200 mm/yr',bohai.visit);
+  if(!term||'QINGHAI–TIBET PLATEAU QTP'.includes(term)||term==='青藏高原')add('Qinghai–Tibet Plateau','1 km · ±50 mm/yr',bohai.plateau);
   if(!term)for(const [place,x,y] of [['East Asia',112,30],['Africa',18,7],['North America',-100,43],['South America',-60,-17],['Australia',134,-25],['Europe',13,49]])add(place,'Go to',()=>move(x,y,2))
  }
  if(!hits.firstChild)hits.textContent=mars?'Enter a CTX tile or lon, lat.':'Enter longitude, latitude.'
@@ -578,15 +699,28 @@ document.addEventListener('keydown',e=>{
  if(measuring&&k==='Backspace')$('stepBack').click();
  if(measuring&&k==='Enter'&&!e.target.closest('button'))$('finish').click()
 });
-async function manifest(url){const res=await fetch(url);if(!res.ok)throw Error(url);return res.json()}
-Promise.all(['coverage.json?v=7','seams.json','crater-views/index.json?v=7'].map(manifest)).then(([a,c,e])=>{
- if(!(a.total>0&&e.l10.count>0&&e.s8.count>0&&e.s8.count<=a.total))throw Error('Layer index');
+async function manifest(url){
+ const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),20000);
+ try{
+  const res=await fetch(url,{signal:ctrl.signal,cache:'no-cache'});
+  if(!res.ok)throw Error(url);
+  return await res.json()
+ }finally{clearTimeout(timeout)}
+}
+function loadIndexes(){
+ indexState='loading';
+ return Promise.all(['coverage.json?v=7','seams.json','crater-views/index.json?v=7'].map(manifest)).then(([a,c,e])=>{
+ if(!(a.total>0&&Object.keys(c).length&&e.l10.count>0&&e.s8.count>0&&e.s8.count<=a.total))throw Error('Layer index');
  cat=a;seams=c;Object.assign(layers,e);
  tiles=[...new Set(a.tiles.concat(a.missing,Object.keys(seams)))].sort().map(code=>({code,box:bcode(code)}));
  $('total').textContent=cat.total.toLocaleString('en-US');
  $('summary').textContent='The small-crater layer covers '+a.tiles.length+' CTX tiles. '+(a.missing.length?'No small-crater data for '+a.missing.join(', ')+'.':'')+' Seam boundaries cover '+Object.keys(c).length+' tiles.';
- update()
-}).catch(err=>{bad.add('index');notice('Map layers could not be loaded. Select Retry.');showMessage()});
+ indexState='ready';update()
+ }).catch(()=>{
+  indexState='failed';if(mars)notice('Map layers could not be loaded. Select Retry.');update()
+ })
+}
+loadIndexes();
 // The Mars notice changes the available map height even without a window resize.
 new ResizeObserver(()=>{
  if(cv.width!==cv.clientWidth || cv.height!==cv.clientHeight)resize();
@@ -594,3 +728,4 @@ new ResizeObserver(()=>{
 resize();
 if(location.hash==='#mars')selectPlanet(true);
 else if(location.hash==='#bohai')bohai.visit();
+else if(location.hash==='#qtp')bohai.plateau();

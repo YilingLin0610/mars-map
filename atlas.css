@@ -75,58 +75,53 @@ dialog{color:#f1f5fd;padding:24px;width:540px;max-width:94%;max-height:88vh;over
   #catalogLabel{gap:6px;font-size:11px}
   #showCatalogNote{padding:7px 4px}
 }
-/* Bohai Bay · Earth only */
-.bay{border-top:1px solid var(--line);margin:6px 0 0;padding:8px 0 4px}
-.motion-key{background:var(--velocity);outline:1px solid #ffffff25}
-.bay-title,.bay-key,#bayTicks,#bayCustom{display:flex;align-items:center;justify-content:space-between}
-.bay-title{font-weight:600;font-size:13px}
-.bay-title span,#bayCustom span,.bay-key{font-size:12px;color:#bccce1;font-weight:400}
-#baySettings .bay-title{margin:4px 0 7px}
-.presets{display:grid;grid-template-columns:1fr 1fr 1.12fr 1.38fr;gap:4px}
+
+/* Locations and the two independently scaled layers on Earth. */
+.bay{border-top:1px solid var(--line);margin:6px 0 0;padding:13px 0 5px}
+.bay-title,#bayCustom{display:flex;align-items:center;justify-content:space-between}
+.bay-title{font-size:13px;margin-bottom:6px}
+.bay-title span,#bayCustom span,.qtp-meta{font-size:12px;color:#bccce1}
+.region-row{border-top:1px solid var(--line);padding-top:6px;margin-top:6px}
+.region-row button{padding:6px 0;gap:6px;color:var(--accent);font-weight:600;font-size:13px}
+.region-row button:hover{background:transparent;text-decoration:underline}
+.qtp-meta{padding:0 0 6px}.qtp-meta span{padding:0 3px}
+.presets{display:grid;grid-template-columns:1fr 1fr 1fr 1.25fr;gap:4px;margin-top:4px}
 .presets button,#bayCustom button{font-size:12px;min-height:32px;font-weight:550;padding:5px 2px;border:1px solid #ffffff26;border-radius:7px}
 .presets [aria-pressed=true]{border-color:#7ce0fb9c}
 #bayCustom{margin-top:8px;gap:6px}
 #limitValue{flex:1;width:48px;min-width:48px;background:#060c16;border:1px solid #ffffff38;border-radius:6px;padding:5px 3px 5px 7px}
 #bayCustom button{background:#193648;padding:4px 9px;color:var(--accent)}
-#visitBay{margin-top:12px;background:#7ce0fb;color:#072233}
-#visitBay span{font-size:16px;line-height:1}
-#visitBay:hover{background:#b0efff}
-#bayLegend{position:absolute;right:20px;bottom:43px;width:284px;padding:13px 16px 11px;background:#07111ff2;border:1px solid #ffffff30;border-radius:12px;box-shadow:0 6px 22px #01060c42;pointer-events:none}
-.bay-ramp{height:11px;background:var(--velocity);border-radius:3px;box-shadow:inset 0 0 0 1px #ffffff24;margin:10px 0 5px}
-#bayTicks{font-size:12px;font-variant-numeric:tabular-nums;margin-bottom:2px;position:relative;height:18px}
-#bayTicks span{position:absolute;transform:translateX(-50%)}
-#bayTicks span:first-child{left:0;transform:none}
-#bayTicks span:nth-child(2){left:25%}
-#bayTicks span:nth-child(3){left:50%}
-#bayTicks span:nth-child(4){left:75%}
-#bayTicks span:last-child{right:0;transform:none}
-#bayMarker{position:absolute;transform:translate(-9px,-50%);padding:0;gap:8px;white-space:nowrap;z-index:1}
-#bayMarker.towest{transform:translate(calc(-100% + 9px),-50%);flex-direction:row-reverse}
-#bayMarker:hover{background:transparent}
-#bayMarker i{height:18px;width:18px;border:2px solid #fff;border-radius:50%;background:#e94736;box-shadow:0 0 0 5px #ffcaaa52,0 1px 8px #030811c9}
-#bayMarker span{border-radius:20px;border:1px solid #ffffff55;background:#0b1629eb;box-shadow:0 2px 8px #0006;font-size:13px;font-weight:600;color:#fff;padding:6px 10px}
-#bayMarker:hover span{border-color:var(--accent);color:var(--accent)}
+#bayLegend{position:absolute;right:20px;bottom:43px;pointer-events:none;padding:12px 15px 14px;background:#07111ff2;border:1px solid #ffffff30;border-radius:12px;box-shadow:0 6px 22px #01060c42;font-size:12px}
+.velocity-heading{font-size:13px;font-weight:600;line-height:1.42;text-align:center}
+.velocity-heading span{color:#bdcde2;font-size:11px;font-weight:400}
+.velocity-scales,.speed-ramp{display:flex;justify-content:center;gap:16px}
+.velocity-scales strong{display:block;margin:8px 0 12px;font-size:11px;text-align:center;font-weight:500;color:#b4dced}
+.speed-ramp{gap:8px;height:144px;line-height:1;font-variant-numeric:tabular-nums}
+.speed-ramp i{display:block;width:17px;border:1px solid #e1f0ff8f;background:var(--velocity)}
+.speed-ramp div{display:flex;flex-direction:column;justify-content:space-between;margin:-5px 0}
+.speed-ramp span{position:relative}
+.speed-ramp span:before{content:'';height:1px;width:5px;background:#d5e1ee;position:absolute;left:-8px;top:50%}
+.motion-pin{position:absolute;transform:translate(-9px,-50%);padding:0;gap:7px;white-space:nowrap;z-index:1}
+.motion-pin.towest{transform:translate(calc(-100% + 9px),-50%);flex-direction:row-reverse}
+.motion-pin:hover{background:transparent}
+.motion-pin i{height:18px;width:18px;border:2px solid #fff;border-radius:50%;background:#ff825d;box-shadow:0 0 0 4px #ffcaaa45,0 1px 8px #030811c9}
+#qtpMarker i{background:#1c99be;box-shadow:0 0 0 4px #74ddea55}
+.motion-pin span{border-radius:20px;border:1px solid #ffffff55;background:#0b1629eb;box-shadow:0 2px 8px #0006;font-size:13px;font-weight:600;color:#fff;padding:6px 10px}
+.motion-pin:hover span{color:var(--accent)}
 .tools{z-index:2}
-@media(max-width:1000px),(max-height:680px){
- #bayLegend{right:12px;bottom:40px;width:246px;padding:9px 12px}
- #bayLegend .bay-title{font-size:12px}.bay-ramp{margin-top:7px;height:9px}
- #bayTicks,.bay-key,#bayLegend .bay-title span{font-size:11px}
-}
-@media(max-width:800px){
- .bay .alpha input{min-width:35px;flex:1}
- .presets button{font-size:11.5px}
- #bayLegend{right:10px;bottom:38px}
+#busy[data-state=failed] i{background:#ff7868}
+#busy[data-state=failed]{color:#ffd899}
+#retryData{font-weight:600;color:var(--accent)}
+@media(max-width:1100px),(max-height:760px){#bayLegend{right:12px;bottom:42px;padding:9px 10px 12px}.speed-ramp{height:100px}}
+@media(max-width:800px),(max-height:610px){
+ .bay .alpha input{min-width:35px;flex:1}.presets button{font-size:11.5px}
+ .motion-pin span{font-size:11px;padding:5px 7px}
+ #bayLegend{right:10px;bottom:38px;padding:8px 10px 10px}
+ .velocity-heading{font-size:11px;line-height:1.2}.velocity-scales{gap:10px}
+ .speed-ramp{height:72px;font-size:11px}.speed-ramp i{width:12px}
+ .velocity-scales strong{font-size:10px;margin:5px 0 9px}
  aside:has(#fold[aria-expanded=true]) ~ #bayLegend{display:none}
- #bayMarker span{font-size:12px;padding:5px 8px}
+ #busy:not(.ok) ~ #mode,#busy:not(.ok) ~ #tile{display:none}
 }
-@media(max-width:480px){
- #bayLegend{width:calc(100% - 20px)}
-}
-@media(max-height:490px){
- #bayLegend{width:212px;bottom:31px;right:65px;padding:5px 9px}
- .bay-key{display:none}
-}
-@media(max-width:375px){
- .bay .row{font-size:12px;gap:6px}
- .bay .alpha{font-size:11px}
-}
+@media(max-width:480px){.region-row button{font-size:12px}#busy:not(.ok) ~ #center{display:none}.bay .row{gap:5px}}
+@media(max-height:510px){#bayLegend{right:70px;bottom:31px}.speed-ramp{height:50px}}
