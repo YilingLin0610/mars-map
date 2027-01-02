@@ -48,16 +48,6 @@
   <div class="row region-row"><button id="visitPlateau" title="Zoom to the Qinghai–Tibet Plateau" aria-label="Explore Qinghai–Tibet Plateau">Qinghai–Tibet Plateau <span>↗</span></button><input type="checkbox" role="switch" id="plateau" aria-label="Qinghai–Tibet Plateau layer" checked></div>
   <div class="qtp-meta">1 km grid <span>·</span> ±50 mm/yr</div>
   <div class="row region-row"><button id="visitBay" title="Zoom to Bohai Bay" aria-label="Explore Bohai Bay">Bohai Bay <span>↗</span></button><input type="checkbox" role="switch" id="motion" aria-label="Bohai Bay layer" checked></div>
-  <div id="baySettings">
-    <div class="qtp-meta">Reference scale only · fixed RGB</div>
-    <div class="presets" role="group" aria-label="Bohai Bay reference color bar in millimeters per year">
-      <button data-limit="50" aria-pressed="false">±50</button><button data-limit="100" aria-pressed="false">±100</button>
-      <button data-limit="200" aria-pressed="true">±200</button><button id="customRange" aria-expanded="false" aria-controls="bayCustom" aria-pressed="false">Custom</button>
-    </div>
-    <form id="bayCustom" hidden>
-      <label for="limitValue">±</label><input type="number" inputmode="numeric" min="1" max="300" step="1" id="limitValue" aria-label="Custom half-range, 1 to 300 millimeters per year" value="200" required><span>mm/yr</span><button>Apply</button>
-    </form>
-  </div>
 </section>
 <button class="call" id="visit">Explore Mars <span>↗</span></button></div>
 <div class="mars-only">
@@ -77,7 +67,7 @@
   <div class="velocity-heading">Mean vertical<br> velocity <span>(mm/yr)</span></div>
   <div class="velocity-scales">
     <div id="qtpScale"><strong>QTP</strong><div class="speed-ramp"><i></i><div><span>+50</span><span>0</span><span>−50</span></div></div></div>
-    <div id="bayScale"><strong>Bohai Bay</strong><div class="speed-ramp"><i></i><div id="bayTicks" aria-live="polite"></div></div></div>
+    <div id="bayScale"><strong>Bohai Bay</strong><div class="speed-ramp"><i></i><div id="bayTicks"><span>+200</span><span>0</span><span>−200</span></div></div></div>
   </div>
 </section>
 <div class="tools">
@@ -103,7 +93,7 @@
 <p>Pick a planet. Drag to turn the globe, then scroll, pinch or use + and −. Switch between a globe and a flat map at the same location. Search longitude, latitude in degrees or a CTX tile ID on Mars.</p>
 <p>Measure with R. Add points, then press Enter to finish. Backspace undoes a point. Great-circle distances use a radius of 6,371.009 km for Earth and 3,396.190 km for Mars, without terrain relief.</p>
 <h3>Mean vertical velocity</h3>
-<p>Select a region name to zoom there. Each switch controls one layer. The Qinghai–Tibet Plateau (QTP) shows mean velocity on a 1 km grid with a ±50 mm/yr scale. Bohai Bay uses the original RGB image. Changing the reference scale adjusts only its labels and leaves the image colors unchanged.</p>
+<p>Select a region name to zoom there. Each switch controls one layer. The Qinghai–Tibet Plateau (QTP) shows mean velocity on a 1 km grid with a ±50 mm/yr scale. Bohai Bay uses the supplied image colors at 40% opacity.</p>
 <p>The Bohai Bay color bar is shown for reference only. Use the source data for numerical values. On the Qinghai–Tibet Plateau, blue and violet indicate subsidence, light green marks zero and warm colors indicate uplift.</p>
 <p>The map displays color previews. Gaps show the satellite basemap. The transparency slider affects both regions.</p>
 <h3>Valles Marineris</h3><p>Choose Mars, then Full extent or Zoom to see all craters. Orange marks the rims. Large craters appear first. L0–4 shows ≥10 km, L5–6 ≥5 km and L7 the full 1 km catalogue. L8 adds smaller rims ≥500 m. L9 and L10 show both full crater layers. Mars zoom stops at L10.</p>
@@ -111,4 +101,4 @@
 <p>Each CTX tile is checked and retried at its original zoom. At L10 only, “CTX restored” means that finer L11 or L12 images of the same area were reduced to L10 to fill a missing tile. No coarser imagery is substituted. Gray stripes and “Basemap download failed” mark areas still missing. Select Retry to request them again. Crater outlines and seam boundaries remain independent.</p>
 <h3>Imagery and data</h3><p>Earth overview and illustrative clouds from <a href="https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets" target="_blank" rel="noopener">three.js planet textures</a>. Clouds are static and fade on zoom. Earth detail © Esri, Maxar, Earthstar Geographics and the GIS User Community. Global CTX Mosaic of Mars © NASA, JPL, MSSS, Caltech Murray Lab, via <a href="https://www.arcgis.com/home/item.html?id=30c4acfe36284b1784bf07d5d73f9e4d" target="_blank" rel="noopener">Esri</a>.</p>
 <p>Crater outlines by the project team. Public layers are raster previews. The map does not include individual crater records or source Shapefiles.</p></dialog>
-<script src="atlas.js?v=15"></script><script src="imports.js?v=4"></script></body></html>
+<script src="atlas.js?v=16"></script><script src="imports.js?v=4"></script></body></html>

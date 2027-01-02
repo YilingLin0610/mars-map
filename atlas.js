@@ -411,20 +411,9 @@ const bohai=(()=>{
  document.documentElement.style.setProperty('--velocity','linear-gradient(to top,'+ramp.join(',')+')');
  const bay={box:[116.269627, 36.93593159701492, 119.89391232862191, 40.178931],toggle:'motion',pin:'bayMarker',scale:'bayScale'};
  const qtp={box:[72.49538571758512,25.496010818495066,106.50461428241489,41.503989181504934],toggle:'plateau',pin:'qtpMarker',scale:'qtpScale'};
- const presets=[...document.querySelectorAll('[data-limit]')];
- function apply(value){
-  const limit=value;
-  for(const el of presets)el.setAttribute('aria-pressed',String(+el.dataset.limit===limit));
-  $('customRange').setAttribute('aria-pressed',String(!presets.some(el=>+el.dataset.limit===limit)));
-  $('bayTicks').replaceChildren(...['+'+limit,'0','−'+limit].map(s=>{
-   const t=document.createElement('span');t.textContent=s;return t
-  }));
-  $('bayCustom').hidden=true;$('customRange').setAttribute('aria-expanded','false');
- }
  function focus(area){
   if(mars)return;
   $(area.toggle).checked=true;
-  $('baySettings').hidden=!$('motion').checked;
   if(+$('bayAlpha').value===100){$('bayAlpha').value='0';$('bayPct').textContent='0%'}
   const [west,south,east,north]=area.box,midX=(west+east)/2,midY=(south+north)/2;
   const compact=smallScreen(),left=compact?12:314,right=compact?65:155;
@@ -454,7 +443,7 @@ const bohai=(()=>{
    (lon>=west&&lon<=east&&lat>=south&&lat<=north);
   $(area.scale).hidden=!shown||!nearby;
   if(!shown)return false;
-  const im=image(area===qtp?'qtp/velocity-1km.png?v=12':'bohai/velocity-rgb.png?v=15');
+  const im=image(area===qtp?'qtp/velocity-1km.png?v=12':'bohai/velocity-rgb.png?v=16');
   if(im){
    ct.save();ct.globalAlpha=1-$('bayAlpha').value/100;
    ct.imageSmoothingEnabled=(east-west)*sx<im.width;
@@ -470,20 +459,9 @@ const bohai=(()=>{
  const visit=()=>focus(bay),plateau=()=>focus(qtp);
  $('visitBay').onclick=$('bayMarker').onclick=visit;
  $('visitPlateau').onclick=$('qtpMarker').onclick=plateau;
- $('motion').oninput=()=>{$('baySettings').hidden=!$('motion').checked;update()};
+ $('motion').oninput=()=>update();
  $('plateau').oninput=()=>update();
  $('bayAlpha').oninput=()=>{$('bayPct').textContent=$('bayAlpha').value+'%';redraw()};
- for(const el of presets)el.onclick=()=>{apply(+el.dataset.limit);update()};
- $('customRange').onclick=()=>{
-  const f=$('bayCustom');f.hidden=!f.hidden;
-  $('customRange').setAttribute('aria-expanded',String(!f.hidden));
-  if(!f.hidden){$('limitValue').focus();$('limitValue').select()}
- };
- $('bayCustom').onsubmit=e=>{
-  e.preventDefault();const v=$('limitValue').valueAsNumber;
-  if(Number.isInteger(v)&&v>=1&&v<=300){apply(v);$('customRange').focus();update()}
- };
- apply(200);
  return {visit,plateau,paint}
 })();
 function tintLayer(c,color){
