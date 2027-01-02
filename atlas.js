@@ -405,31 +405,15 @@ function earthBase(){
   }
  }
 }
-// Both Earth overlays use the same colors. Only display PNGs are served.
+// Bohai Bay uses the supplied display RGB. The color bar is an independent reference.
 const bohai=(()=>{
  const ramp=["#7072ff","#7174ff","#7476ff","#7578ff","#767aff","#787cff","#797fff","#7b81ff","#7c83ff","#7d85ff","#7d87ff","#7e88ff","#7e89ff","#7f8aff","#7f8bff","#808dff","#818fff","#8191ff","#8292ff","#8494ff","#8596ff","#8598ff","#8599ff","#859bff","#869dff","#879eff","#87a0ff","#86a1ff","#86a3ff","#87a4ff","#87a5ff","#88a7ff","#88a8ff","#88aaff","#88adff","#88afff","#8ab1ff","#8ab1ff","#89b3ff","#89b4ff","#8ab6ff","#8ab8ff","#8ab9ff","#8abaff","#8abcff","#8abeff","#89c0ff","#8ac1ff","#8ac3ff","#8ac5ff","#89c6ff","#88c8ff","#88caff","#88ccff","#87ceff","#87d0ff","#87d2ff","#87d4ff","#87d6ff","#87d8ff","#86d8ff","#85daff","#84dbff","#83ddff","#83deff","#82e0ff","#82e2ff","#81e4ff","#80e5ff","#7ee9ff","#7debff","#7cedff","#7cefff","#7bf1ff","#79f2ff","#76f4ff","#74f6ff","#72f8ff","#6ef9fe","#69fbfe","#69fdfe","#6efffd","#74fffc","#7bfffa","#81fff9","#85fff7","#89fff5","#8bfff5","#8ffff3","#93fff1","#96ffef","#98ffee","#9affec","#9dffeb","#a0ffe9","#a2ffe8","#a4ffe6","#a6ffe4","#a8ffe2","#abffe0","#adffdf","#afffdd","#b0ffdc","#b2ffdb","#b5ffda","#b7ffd8","#b9ffd6","#bbffd5","#bdffd3","#beffd2","#c1ffcf","#c3ffcd","#c3ffcb","#c5ffca","#c6ffc8","#c8ffc6","#c9ffc5","#caffc4","#cbffc3","#ccffc1","#ceffc0","#cfffbe","#d0ffbe","#d2ffbb","#d3ffb9","#d5ffb8","#d6ffb7","#d7ffb5","#d8ffb3","#d9ffb2","#daffb0","#dbffaf","#ddffae","#deffac","#dfffaa","#e0ffa8","#e1ffa7","#e2ffa5","#e3ffa3","#e5ffa1","#e6ffa0","#e7ff9e","#e9ff9d","#eaff9b","#ebff98","#edff96","#eeff95","#eeff93","#efff90","#efff90","#f0ff8d","#f1ff8b","#f3ff8a","#f3ff88","#f5ff86","#f6ff85","#f7ff84","#f7ff82","#f8ff7f","#f9ff7c","#faff79","#faff76","#fbfe74","#fcfe72","#fdfd6e","#fefc69","#fffb67","#fffa67","#fff867","#fff667","#fff567","#fff467","#fff367","#fff267","#fff167","#ffee67","#ffed67","#ffec67","#ffea66","#ffe966","#ffe766","#ffe567","#ffe366","#ffe266","#ffe166","#ffe067","#ffde66","#ffdd66","#ffdb66","#ffda67","#ffd967","#ffd867","#ffd567","#ffd467","#ffd267","#ffcf67","#ffcd67","#ffcb67","#ffca67","#ffc967","#ffc767","#ffc667","#ffc467","#ffc266","#ffc066","#ffbe67","#ffbe67","#ffbd67","#ffbc67","#ffba67","#ffb867","#ffb767","#ffb667","#ffb467","#ffb367","#ffb266","#ffb066","#ffae67","#ffac67","#ffa966","#ffa766","#ffa667","#ffa467","#ffa367","#ffa167","#ff9f67","#ff9e67","#ff9d67","#ff9b66","#ff9966","#ff9866","#ff9767","#ff9567","#ff9267","#ff9066","#ff8e66","#ff8c67","#ff8b67","#ff8a67","#ff8867","#ff8868"];
- const stops=ramp.map(hex=>hex.slice(1).match(/../g).map(v=>parseInt(v,16)));
  document.documentElement.style.setProperty('--velocity','linear-gradient(to top,'+ramp.join(',')+')');
- const bay={box:[116.269627,36.93593159701492,119.89391232862191,40.178931],toggle:'motion',pin:'bayMarker',scale:'bayScale'};
+ const bay={box:[116.269627, 36.93593159701492, 119.89391232862191, 40.178931],toggle:'motion',pin:'bayMarker',scale:'bayScale'};
  const qtp={box:[72.49538571758512,25.496010818495066,106.50461428241489,41.503989181504934],toggle:'plateau',pin:'qtpMarker',scale:'qtpScale'};
- const ranges=[30,50,60,100,200,300],presets=[...document.querySelectorAll('[data-limit]')];
- let limit=200,custom=null;
- function recolor(im,base){
-  if(custom)return custom;
-  const canvas=offscreen(im.width,im.height),ctx=canvas.getContext('2d',{willReadFrequently:true});
-  ctx.drawImage(im,0,0);
-  const pixels=ctx.getImageData(0,0,canvas.width,canvas.height),d=pixels.data,lut=new Map();
-  const key=(r,g,b)=>(r<<16)|(g<<8)|b;
-  stops.forEach((rgb,i)=>lut.set(key(...rgb),stops[clamp(Math.round(120+(i-120)*base/limit),0,240)]));
-  for(let i=0;i<d.length;i+=4){
-   if(!d[i+3])continue;
-   const v=lut.get(key(d[i],d[i+1],d[i+2]));
-   if(v){d[i]=v[0];d[i+1]=v[1];d[i+2]=v[2]}
-  }
-  ctx.putImageData(pixels,0,0);custom=canvas;return canvas
- }
+ const presets=[...document.querySelectorAll('[data-limit]')];
  function apply(value){
-  limit=value;custom=null;
+  const limit=value;
   for(const el of presets)el.setAttribute('aria-pressed',String(+el.dataset.limit===limit));
   $('customRange').setAttribute('aria-pressed',String(!presets.some(el=>+el.dataset.limit===limit)));
   $('bayTicks').replaceChildren(...['+'+limit,'0','−'+limit].map(s=>{
@@ -470,12 +454,11 @@ const bohai=(()=>{
    (lon>=west&&lon<=east&&lat>=south&&lat<=north);
   $(area.scale).hidden=!shown||!nearby;
   if(!shown)return false;
-  const base=ranges.find(v=>v>=limit);
-  const im=image(area===qtp?'qtp/velocity-1km.png?v=12':'bohai/velocity-'+base+'.png?v=12');
+  const im=image(area===qtp?'qtp/velocity-1km.png?v=12':'bohai/velocity-rgb.png?v=15');
   if(im){
    ct.save();ct.globalAlpha=1-$('bayAlpha').value/100;
    ct.imageSmoothingEnabled=(east-west)*sx<im.width;
-   eachExtent(...area.box,(...ext)=>blit(area===bay&&base!==limit?recolor(im,base):im,...ext));
+   eachExtent(...area.box,(...ext)=>blit(im,...ext));
    ct.restore()
   }
   return !!nearby
