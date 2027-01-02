@@ -472,7 +472,7 @@ function drawRims(def,folder,packed=false){
  const span=180*def.size/(512*2**def.native);
  rectGrid(span,(i,j,...extent)=>{
   if(!def.rows[j]?.includes(i))return;
-  const revision=folder==='rims'||folder==='crater-views/s8'?'?v=7':'';
+  const revision=folder==='rims'||folder==='crater-views/s8'?'?v=seam-9415e34494d5':'';
   const im=image(folder+'/'+j+'/'+i+'.png'+revision,packed?def.pixels:0);
   if(im&&packed&&!im.tinted){tintLayer(im,'#ff8a2a');im.tinted=1}
   blit(im,...extent)
@@ -714,7 +714,7 @@ async function manifest(url){
 }
 function loadIndexes(){
  indexState='loading';
- return Promise.all(['coverage.json?v=7','seams.json','crater-views/index.json?v=7'].map(manifest)).then(([a,c,e])=>{
+ return Promise.all(['coverage.json?v=seam-9415e34494d5','seams.json','crater-views/index.json?v=seam-9415e34494d5'].map(manifest)).then(([a,c,e])=>{
  if(!(a.total>0&&Object.keys(c).length&&e.l10.count>0&&e.s8.count>0&&e.s8.count<=a.total))throw Error('Layer index');
  cat=a;seams=c;Object.assign(layers,e);
  tiles=[...new Set(a.tiles.concat(a.missing,Object.keys(seams)))].sort().map(code=>({code,box:bcode(code)}));

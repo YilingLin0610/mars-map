@@ -22,7 +22,7 @@
 </div>
 <dialog id="catalogNote" aria-labelledby="catalogNoteTitle">
   <form id="closeCatalogNote" method="dialog"><button aria-label="Close note">&times;</button></form>
-  <h2 id="catalogNoteTitle">TO BE IMPROVED</h2>
+  <h2 id="catalogNoteTitle">TO BE IMPROVED</h2><p><strong>Small craters · 106 of 108 tiles</strong><br>Coverage is pending for E-044_N-04 and E-084_N-20. Turn on Tile grid to see these areas outlined in pink.</p>
   <p>This preliminary catalog covers impact craters larger than 100 m in diameter <b style="white-space:nowrap">(D &gt; 100 m)</b>. It may contain false positives, missed craters, and inaccuracies in crater boundaries.</p>
   <p><strong>Further manual verification and correction are required before use in quantitative analyses or scientific applications.</strong></p>
   <p>The catalog will be continuously refined and updated.</p>
@@ -52,7 +52,7 @@
 <button class="call" id="visit">Explore Mars <span>↗</span></button></div>
 <div class="mars-only">
 <label class="row"><i class="ring"></i>Large craters<input type="checkbox" role="switch" id="large" checked></label><small>20,977 rims · 1 km catalogue</small>
-<label class="row"><i class="ring tiny"></i>Small craters<input type="checkbox" role="switch" id="craters" checked></label><small><span id="total">2,872,092</span> rims · CraterSAM</small>
+<label class="row"><i class="ring tiny"></i>Small craters<input type="checkbox" role="switch" id="craters" checked></label><small><span id="total">3,036,442</span> rims · 106/108 tiles</small>
 <div class="info"><b id="threshold"></b><div id="hint"></div><button id="detail">Zoom to see all craters ↗</button></div>
 <label class="row alpha">Transparency<input type="range" min="0" max="100" step="5" id="alpha" value="5"><output id="percent">5%</output></label>
 <div class="rule"></div>
@@ -101,4 +101,4 @@
 <p>Each CTX tile is checked and retried at its original zoom. At L10 only, “CTX restored” means that finer L11 or L12 images of the same area were reduced to L10 to fill a missing tile. No coarser imagery is substituted. Gray stripes and “Basemap download failed” mark areas still missing. Select Retry to request them again. Crater outlines and seam boundaries remain independent.</p>
 <h3>Imagery and data</h3><p>Earth overview and illustrative clouds from <a href="https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets" target="_blank" rel="noopener">three.js planet textures</a>. Clouds are static and fade on zoom. Earth detail © Esri, Maxar, Earthstar Geographics and the GIS User Community. Global CTX Mosaic of Mars © NASA, JPL, MSSS, Caltech Murray Lab, via <a href="https://www.arcgis.com/home/item.html?id=30c4acfe36284b1784bf07d5d73f9e4d" target="_blank" rel="noopener">Esri</a>.</p>
 <p>Crater outlines by the project team. Public layers are raster previews. The map does not include individual crater records or source Shapefiles.</p></dialog>
-<script src="atlas.js?v=16"></script><script src="imports.js?v=4"></script></body></html>
+<script src="atlas.js?v=seam-9415e34494d5"></script><script src="imports.js?v=4"></script></body></html>
